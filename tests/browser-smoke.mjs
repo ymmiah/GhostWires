@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { WorkspaceStore } from '../server/workspace/store.ts';
 import { assessment } from './fixtures/assessment.ts';
+import { snapshotFromAssessment, sealSnapshot } from '../contextEngine.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.GHOSTWIRES_PLAYWRIGHT_MODULE || 'playwright');
@@ -30,6 +31,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     page = await context.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(base);
+    await page.locator('h1').filter({hasText:'> GhostWires Mk.IV'}).waitFor();
     assert.equal(await page.getByLabel('Auto AI analysis').isChecked(), false, 'AI must be opt-in');
     if (process.env.GHOSTWIRES_QA_OUTPUT) {
         mkdirSync(process.env.GHOSTWIRES_QA_OUTPUT, { recursive: true });
@@ -120,6 +122,33 @@ try {
     await page.getByText('Waiting for the server; individual module progress is not available.', {exact:false}).waitFor();
     assert.equal(await page.getByText('> module:', {exact:false}).count(), 0);
     await page.getByRole('tab', { name: 'Findings', exact: true }).waitFor();
+    await page.getByRole('tab',{name:'Evidence analysis',exact:true}).click();
+    const workbench=page.getByRole('region',{name:'Assessment workbench',exact:true});
+    await workbench.getByText('Version/lifecycle or advisory candidate — not confirmed exploitable.',{exact:true}).waitFor();
+    await workbench.getByText('Advisory: CVE-2026-12345', {exact:false}).waitFor();
+    if(process.env.GHOSTWIRES_QA_OUTPUT)await page.screenshot({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'07-root-cause-fixture.png'),fullPage:true});
+    await workbench.getByRole('button',{name:'Exposure map',exact:true}).click();
+    await workbench.getByText('PHP 8.1.2',{exact:true}).waitFor();
+    if(process.env.GHOSTWIRES_QA_OUTPUT)await page.screenshot({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'08-exposure-map-fixture.png'),fullPage:true});
+    await workbench.getByRole('button',{name:'Mail defence',exact:true}).click();
+    await workbench.getByLabel('Supplied DKIM record').fill('v=DKIM1; p=YWJj');
+    await workbench.getByRole('button',{name:'Inspect DKIM format'}).click();
+    await workbench.getByText('A non-empty base64-shaped public-key value was supplied.',{exact:false}).waitFor();
+    if(process.env.GHOSTWIRES_QA_OUTPUT)await page.screenshot({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'09-mail-defence-fixture.png'),fullPage:true});
+    await workbench.getByRole('button',{name:'Fix tracker',exact:true}).click();
+    const earlier=assessment();earlier.generatedAt='2026-11-02T12:00:00.000Z';
+    const earlierPath=path.join(directory,'comparison-baseline.json');
+    const {writeFileSync}=await import('node:fs');
+    writeFileSync(earlierPath,await sealSnapshot(snapshotFromAssessment(earlier)));
+    await workbench.getByLabel('Import comparison baseline').setInputFiles(earlierPath);
+    await workbench.getByText('still observed',{exact:true}).waitFor();
+    if(process.env.GHOSTWIRES_QA_OUTPUT)await page.screenshot({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'10-fix-tracker-fixture.png'),fullPage:true});
+    await workbench.getByRole('button',{name:'Security timeline',exact:true}).click();
+    await workbench.getByText('Assessment captured',{exact:true}).waitFor();
+    if(process.env.GHOSTWIRES_QA_OUTPUT)await page.screenshot({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'11-timeline-fixture.png'),fullPage:true});
+    await workbench.getByRole('button',{name:'Report studio',exact:true}).click();
+    await workbench.getByRole('button',{name:'Download print-ready evidence'}).waitFor();
+    if(process.env.GHOSTWIRES_QA_OUTPUT)await page.screenshot({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'12-report-studio-fixture.png'),fullPage:true});
     await page.getByRole('tab', { name: 'Findings', exact: true }).click();
     if (process.env.GHOSTWIRES_QA_OUTPUT) {
         await page.screenshot({ path: path.join(process.env.GHOSTWIRES_QA_OUTPUT, '03-findings-fixture.png'), fullPage: true });

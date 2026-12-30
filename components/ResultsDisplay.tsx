@@ -5,6 +5,8 @@ import { KV, Chip, CopyList, Score, Stat, sevTone } from './ui';
 import { CrawlGraph } from './CrawlGraph';
 import { CopyToClipboard } from './CopyToClipboard';
 import { TechnologyInventory } from './TechnologyInventory';
+import { AssessmentWorkbench } from './AssessmentWorkbench';
+import type { ComparisonSnapshot } from '../contextEngine';
 import { AssessmentPanel } from './AssessmentPanel';
 
 interface Props {
@@ -19,12 +21,14 @@ interface Props {
     imageNotes: Record<string, { text: string; error?: string }>;
     isAnalyzingImages: boolean;
     onAnalyzeImages: (srcs: string[]) => void;
+    baseline: {snapshot:ComparisonSnapshot;source:'captured in this tab'|'imported digest-checked claim'}|null;
+    setBaseline:(a:Props['baseline'])=>void;
     onDownloadReport: () => void;
     onDownloadHtml: () => void;
     onNewScan: () => void;
 }
 
-const TABS = ['Overview', 'Findings', 'Network', 'Headers', 'Tech', 'Contacts', 'Surface', 'Content', 'Crawl', 'AI Intel'] as const;
+const TABS = ['Overview', 'Findings', 'Evidence analysis', 'Network', 'Headers', 'Tech', 'Contacts', 'Surface', 'Content', 'Crawl', 'AI Intel'] as const;
 type Tab = typeof TABS[number];
 
 const btn = 'flex items-center gap-1 text-xs bg-hacker-dark hover:bg-hacker-dark-2 text-hacker-green font-bold py-1 px-3 border border-hacker-green/50 transition-all hover:text-cyber-blue hover:border-cyber-blue rounded-sm disabled:opacity-40 disabled:cursor-not-allowed';
@@ -57,7 +61,7 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                     <h2 className="text-2xl text-cyber-blue font-bold text-shadow-glow-blue">Reconnaissance Report</h2>
                     <p className="text-xs text-text-secondary">{r.engine} · {r.target.finalUrl} · {new Date(r.generatedAt).toLocaleString()} · {(r.durationMs / 1000).toFixed(1)}s</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <button className={btn} onClick={p.onNewScan}>New Scan</button>
                     <button className={btn} onClick={p.onDownloadReport}>Export JSON</button>
                     <button className={btn} onClick={p.onDownloadHtml}>Print-ready HTML</button>
@@ -77,6 +81,7 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                 <div className="border border-yellow-500/40 bg-yellow-500/5 text-yellow-300 text-xs p-2 space-y-0.5">{r.notes.map(n => <p key={n}>⚠ {n}</p>)}</div>
             )}
 
+            {tab === 'Evidence analysis' && <AssessmentWorkbench report={r} baseline={p.baseline} setBaseline={p.setBaseline} onDownloadHtml={p.onDownloadHtml} onDownloadReport={p.onDownloadReport} />}
             {tab === 'Overview' && (
                 <div className="space-y-3 animate-fade-in">
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

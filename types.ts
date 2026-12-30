@@ -194,6 +194,7 @@ export interface SurfaceFinding {
 }
 export interface AssessmentCoverage {
     checkId: string;
+    asset?: string; // exact response scope; absent in legacy assessments
     label: string;
     status: 'completed' | 'partial' | 'not-assessed' | 'blocked' | 'error';
     detail: string;

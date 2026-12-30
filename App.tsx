@@ -6,7 +6,9 @@ import { Disclaimer } from './components/Disclaimer';
 import { ChatInterface } from './components/ChatInterface';
 import { api } from './api';
 import { KeyModal } from './components/KeyModal';
+import type { ComparisonSnapshot } from './contextEngine';
 import { printableEvidenceReport } from './evidenceReport';
+import { TypingTitle } from './components/TypingTitle';
 import { EvidenceTools } from './components/EvidenceTools';
 import { AssessmentControls, type AssessmentOptions } from './components/AssessmentControls';
 import { WorkspacePanel } from './components/WorkspacePanel';
@@ -21,6 +23,7 @@ const App: React.FC = () => {
     const [useCT, setUseCT] = useState(true);
     const [useWayback, setUseWayback] = useState(true);
     const [autoAI, setAutoAI] = useState(false);
+    const [baseline, setBaseline] = useState<{snapshot:ComparisonSnapshot;source:'captured in this tab'|'imported digest-checked claim'}|null>(null);
     const [screen, setScreen] = useState<'assessment' | 'tools'>('assessment');
     const [report, setReport] = useState<ReconReport | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -180,7 +183,7 @@ const App: React.FC = () => {
 
     const handleDownloadHtml = () => {
         if (!report) return;
-        const blob = new Blob([printableEvidenceReport(report)], { type: 'text/html;charset=utf-8' });
+        const blob = new Blob([printableEvidenceReport(report, baseline)], { type: 'text/html;charset=utf-8' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
         link.download = 'ghostwires-evidence-' + new Date().toISOString().slice(0, 10) + '.html';
@@ -193,16 +196,16 @@ const App: React.FC = () => {
     return (
         <div className="min-h-screen bg-transparent text-text-primary flex flex-col">
             <main className="container mx-auto px-4 pt-10 pb-6 flex-grow">
-                <header className="max-w-7xl mx-auto mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-hacker-green/20 pb-5">
+                <header className="console-header max-w-7xl mx-auto mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-hacker-green/30 pb-5">
                     <div className="flex items-center gap-3">
                         <div className="brand-mark" aria-hidden="true">GW</div>
-                        <div><h1 className="text-2xl font-semibold tracking-tight text-text-primary">GhostWires</h1><p className="text-xs text-text-secondary">Evidence-led security assessment</p></div>
+                        <div><h1 className="text-2xl font-bold tracking-tight text-hacker-green font-mono text-shadow-glow-green"><TypingTitle text="> GhostWires Mk.IV" speedMs={65} startDelayMs={100} /></h1><p className="text-xs text-text-secondary">Evidence-led security assessment</p></div>
                     </div>
                     <nav aria-label="Main navigation" className="flex gap-2 flex-wrap">
                         <button className={screen === 'assessment' ? 'nav-active' : 'nav-item'} aria-current={screen === 'assessment' ? 'page' : undefined} onClick={() => setScreen('assessment')}>Assessment</button>
                         <button className={screen === 'tools' ? 'nav-active' : 'nav-item'} aria-current={screen === 'tools' ? 'page' : undefined} onClick={() => setScreen('tools')}>Evidence tools</button>
                     </nav>
-                    <span className="text-xs text-text-secondary border border-hacker-green/20 rounded-md px-3 py-2">Read-only · AI optional</span>
+                    <span className="console-state text-xs text-hacker-green border border-hacker-green/30 rounded-md px-3 py-2"><span aria-hidden="true" className="status-light"/> Read-only · AI optional</span>
                 </header>
                 {screen === 'tools' && <EvidenceTools />}
                 <div hidden={screen !== 'assessment'}>
@@ -237,7 +240,7 @@ const App: React.FC = () => {
                         : <p className="text-[10px] text-text-secondary text-right px-1">AI is optional — recon runs without a key. Your key is never stored server-side and is wiped when this tab closes.</p>}
 
                     <AssessmentControls url={url} disabled={isLoading || isCrawling} onChange={setAssessmentOptions} />
-                    <WorkspacePanel report={report} onIdentityChange={() => { scanController.current?.abort(); handleNewScan(); wipeKey('user'); setAiState({ loading: false, error: null }); }} />
+
 
                     {error && (
                         <div className="mt-3 border border-hacker-red/50 bg-hacker-red/10 text-hacker-red px-4 py-3 whitespace-pre-wrap" role="alert">
@@ -254,13 +257,14 @@ const App: React.FC = () => {
                                 report={report} analysis={analysis} aiState={aiState} onRunAI={() => runAI(report)} provider={provider}
                                 crawl={crawl} isCrawling={isCrawling} onCrawl={handleCrawl}
                                 imageNotes={imageNotes} isAnalyzingImages={isAnalyzingImages} onAnalyzeImages={handleImages}
-                                onDownloadReport={handleDownload} onDownloadHtml={handleDownloadHtml} onNewScan={handleNewScan}
+                                baseline={baseline} setBaseline={setBaseline} onDownloadReport={handleDownload} onDownloadHtml={handleDownloadHtml} onNewScan={handleNewScan}
                             />
-                            <ChatInterface messages={chat} onSendMessage={handleSend} isLoading={isChatLoading} result={report}
+                            <details className="rounded-lg border border-hacker-green/20 p-3"><summary className="cursor-pointer text-sm text-cyber-blue font-semibold">Optional intelligence debrief</summary><div className="mt-3"><ChatInterface messages={chat} onSendMessage={handleSend} isLoading={isChatLoading} result={report}
                                 providerLabel={provider ? `${provider.label} · ${provider.model}` : undefined}
-                                disabledReason={provider?.configured ? null : 'Add your own API key (🔑) to enable debriefing.'} />
+                                disabledReason={provider?.configured ? null : 'Add your own API key (🔑) to enable debriefing.'} /></div></details>
                         </div>
                     )}
+                    <WorkspacePanel report={report} onIdentityChange={() => { scanController.current?.abort(); handleNewScan(); setBaseline(null); setScreen('assessment'); wipeKey('user'); setAiState({ loading: false, error: null }); }} />
                     <Disclaimer />
                 </div>
                 </div>

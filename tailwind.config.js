@@ -4,11 +4,11 @@ export default {
   theme: {
           extend: {
             colors: {
-              'hacker-green': '#5ee0ba',
+              'hacker-green': '#00ff41',
               'hacker-green-dark': '#277c6b',
-              'cyber-blue': '#8db9ed',
-              'hacker-dark': '#0e1622',
-              'hacker-dark-2': '#152131',
+              'cyber-blue': '#00bfff',
+              'hacker-dark': '#080f13',
+              'hacker-dark-2': '#101e23',
               'hacker-red': '#ff8585',
               'text-primary': '#e5e7eb',
               'text-secondary': '#a8b8ca',
@@ -17,8 +17,8 @@ export default {
               mono: ['ui-monospace', 'Menlo', 'Monaco', 'Cascadia Mono', 'Segoe UI Mono', 'Roboto Mono', 'Oxygen Mono', 'Ubuntu Monospace', 'Source Code Pro', 'Fira Mono', 'Droid Sans Mono', 'Courier New', 'monospace'],
             },
             boxShadow: {
-              'glow-green': 'none',
-              'glow-blue': '0 0 5px #8db9ed, 0 0 10px #8db9ed',
+              'glow-green': '0 0 12px rgba(57,245,139,.35)',
+              'glow-blue': '0 0 12px rgba(67,214,255,.35)',
               'glow-red': '0 0 5px #ff8585, 0 0 10px #ff8585',
             },
             keyframes: {

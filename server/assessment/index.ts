@@ -33,22 +33,23 @@ export async function assessSurface(page: SafeResponse, tech: TechHit[], mode: A
             if (signal?.aborted) throw new TargetError('Assessment cancelled.', 499);
             const target = new URL(path, result.scope);
             const checkId = `owner-${path.replace(/[^a-z0-9]+/gi, '-')}`;
-            if (robots.error) { result.coverage.push({ checkId, label: path, status: 'blocked', detail: 'Robots policy could not be established; owner-only checks were skipped.' }); continue; }
-            if (!robotsAllows(robots, path)) { result.coverage.push({ checkId, label: path, status: 'blocked', detail: 'Skipped because robots.txt disallows this path.' }); continue; }
-            if (robots.crawlDelay && robots.crawlDelay > 5) { result.coverage.push({ checkId, label: path, status: 'blocked', detail: 'Declared crawl delay exceeds the owner assessment time budget; check manually.' }); continue; }
+            if (robots.error) { result.coverage.push({ asset: target.href, checkId, label: path, status: 'blocked', detail: 'Robots policy could not be established; owner-only checks were skipped.' }); continue; }
+            if (!robotsAllows(robots, path)) { result.coverage.push({ asset: target.href, checkId, label: path, status: 'blocked', detail: 'Skipped because robots.txt disallows this path.' }); continue; }
+            if (robots.crawlDelay && robots.crawlDelay > 5) { result.coverage.push({ asset: target.href, checkId, label: path, status: 'blocked', detail: 'Declared crawl delay exceeds the owner assessment time budget; check manually.' }); continue; }
             await politeDelay(target.host, Math.max(750, (robots.crawlDelay || 0) * 1000));
             try {
                 const res = await fetcher(target, { timeoutMs: 5000, maxBytes: 32 * 1024, maxRedirects: 2, sameOrigin: result.scope, signal });
-                if (res.status === 401 || res.status === 403 || res.status === 429) { result.coverage.push({ checkId, label: path, status: 'blocked', detail: `HTTP ${res.status}; content could not be assessed.` }); continue; }
+                if (res.status === 401 || res.status === 403 || res.status === 429) { result.coverage.push({ asset: target.href, checkId, label: path, status: 'blocked', detail: `HTTP ${res.status}; content could not be assessed.` }); continue; }
                 // An HTTP 200 alone is never sufficient: soft-404s and SPA fallbacks must not become findings.
                 const d = detectExposures(res, now);
                 if (res.status >= 200 && res.status < 300) {
+                    result.coverage.push(...d.coverage.filter(c => c.checkId === 'response-exposure'));
                     result.findings.push(...d.findings.filter(f => !['php-version', 'php-eol'].includes(f.checkId)));
                     result.components.push(...d.components);
                 }
-                result.coverage.push({ checkId, label: path, status: res.truncated || res.status >= 500 ? 'partial' : 'completed', detail: `HTTP ${res.status}. ${res.truncated ? 'Only a bounded response prefix was inspected.' : res.status >= 500 ? 'Server error; endpoint availability remains uncertain.' : 'Checked response signatures; absence of a match does not establish that other paths are protected.'}` });
+                result.coverage.push({ asset: target.href, checkId, label: path, status: res.truncated || res.status >= 500 ? 'partial' : 'completed', detail: `HTTP ${res.status}. ${res.truncated ? 'Only a bounded response prefix was inspected.' : res.status >= 500 ? 'Server error; endpoint availability remains uncertain.' : 'Checked response signatures; absence of a match does not establish that other paths are protected.'}` });
             } catch (e) {
-                result.coverage.push({ checkId, label: path, status: e instanceof TargetError && e.status === 403 ? 'blocked' : 'error', detail: e instanceof TargetError && e.status === 403 ? 'Redirect outside the approved origin or blocked destination.' : 'Request failed or timed out; endpoint not assessed.' });
+                result.coverage.push({ asset: target.href, checkId, label: path, status: e instanceof TargetError && e.status === 403 ? 'blocked' : 'error', detail: e instanceof TargetError && e.status === 403 ? 'Redirect outside the approved origin or blocked destination.' : 'Request failed or timed out; endpoint not assessed.' });
             }
         }
     } else result.coverage.push({ checkId: 'owner-paths', label: 'Owner-only configuration and administration checks', status: 'not-assessed', detail: 'Public mode does not request diagnostic, configuration or administration paths. Prove DNS control to enable the five bounded owner checks.' });

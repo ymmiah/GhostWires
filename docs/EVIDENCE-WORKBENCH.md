@@ -48,3 +48,19 @@ Select Assessment, enter an authorised web target, choose scope and explicitly o
 The native evidence subviews are deliberately standalone and use no new dependencies or APIs. Test a malformed indicator, invalid digest, corrupt bundle, duplicated record ID, missing fields, personal/credential-like free text and a clean round trip before accepting. A locally imported bundle is not trusted as evidence of a confirmed issue: all review states reset to unreviewed. No data is persisted or transmitted by the tools, and raw strings must be manually redacted before entry. A malicious author can recompute an unsigned digest, so it is not an authentication mechanism.
 
 Local validation for the native evidence workbench increment: 74 automated tests passed on Node 24, including strict evidence validation, bundle tampering, bounded data and indicator syntax controls. Browser acceptance is separately required on this revision.
+
+
+## Native assessment workbench and original visual identity
+
+The original cyber-console look is retained: green/cyan accent palette, grid background, subtle scanlines, animated title and actual waiting indicator. Evidence tables and long prose remain legible; no simulated module progress.
+
+Six connected native workflows in the assessment's Evidence analysis tab:
+
+1. **Root cause:** exact recorded asset, check ID, evidence, confidence, matching check coverage, advisory and recommended verification. A public response cannot establish source-code line, actual deployed configuration or compromise. Unproven root cause is explicitly unknown.
+2. **Exposure map:** relationship cards from collected DNS response, pinned connection address, certificate and technology evidence. CT associations are not ownership, network topology or proof of current reachability; failed CT results omitted.
+3. **Mail defence:** existing DNS MX/SPF/DMARC/CAA states, plus local inspection of supplied DKIM TXT record syntax. No email, DNS expansion, signature or public-key validation in this view.
+4. **Fix tracker:** local, bounded SHA-256 checked comparison baseline, kept between scans in the tab or exported/imported. Exact same recorded origin, mode and earlier baseline time required; query-bearing or cross-origin assets rejected rather than silently normalised. Only previous and current completed exact response evidence plus recognised detector ID permits "not observed on recheck." Advisory absence is not remediation proof. New/unchanged observations and not-rechecked states remain explicit. Imported digest proves internal consistency, not origin/authenticity.
+5. **Security timeline:** recorded scan and finding times, baseline observation, plus existing saved workspace reviews and native evidence register for separately imported human observations. Not a live endpoint telemetry or incident-occurrence feed.
+6. **Report studio:** standalone escaped HTML print/PDF, full JSON export and comparable baseline results included in HTML. No raw contact data or AI narrative in the printable report.
+
+Exact response coverage now records the response asset and treats blocked/error/non-success status as incomplete. No broad exploit checks were added. New fixture tests cover unknown provenance, same/different asset, failed rechecks, advisory absence, import tampering, DKIM syntax, and failed CT evidence.
