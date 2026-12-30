@@ -9,3 +9,12 @@ export async function withScanSlot<T>(input: string, work: () => Promise<T>): Pr
     active++; hosts.add(host);
     try { return await work(); } finally { active--; hosts.delete(host); }
 }
+
+
+let activeAi=0;
+/** Bound concurrent optional provider operations across all client addresses. */
+export async function withAiSlot<T>(work:()=>Promise<T>):Promise<T>{
+    if(activeAi>=2)throw new TargetError('AI service busy; retry later.',429);
+    activeAi++;
+    try{return await work();}finally{activeAi--;}
+}

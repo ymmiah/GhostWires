@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, chmodSync } from 'node:fs';
+import { mkdirSync, chmodSync, lstatSync, realpathSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Investigation, InvestigationSummary, ReviewState, SurfaceAssessment, WorkspaceRole } from '../../types';
 import { TargetError } from '../net';
@@ -31,9 +31,21 @@ export class WorkspaceStore {
     constructor(filename: string, readonly retentionDays = 30, private clock = Date.now) {
         if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 90) throw new Error('Workspace retention must be between 1 and 90 days.');
         if (filename !== ':memory:') {
-            const publicDirectory = path.join(process.cwd(), 'dist');
-            if (!path.isAbsolute(filename) || path.resolve(filename) === publicDirectory || path.resolve(filename).startsWith(publicDirectory + path.sep)) throw new Error('Workspace database requires an absolute path outside the public dist directory.');
-            mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
+            const publicDirectory = path.resolve(process.cwd(), 'dist');
+            if (!path.isAbsolute(filename)) throw new Error('Workspace database requires an absolute private path.');
+            const inside=(target:string,root:string)=>target===root||target.startsWith(root+path.sep);
+            const requested=path.resolve(filename);
+            if(inside(requested,publicDirectory))throw new Error('Workspace database must be outside public dist.');
+            mkdirSync(path.dirname(requested), { recursive: true, mode: 0o700 });
+            const actualParent=realpathSync(path.dirname(requested));
+            const actualPublic=existsSync(publicDirectory)?realpathSync(publicDirectory):publicDirectory;
+            const resolved=path.join(actualParent,path.basename(requested));
+            if(inside(resolved,actualPublic))throw new Error('Workspace database must not resolve into public dist.');
+            for(const candidate of [requested,requested+'-wal',requested+'-shm']){
+                try{const stat=lstatSync(candidate);if(stat.isSymbolicLink()||!stat.isFile())throw new Error('Workspace database and sidecars must be regular private files, not symlinks.');}
+                catch(e:any){if(e?.code!=='ENOENT')throw e;}
+            }
+            filename=resolved;
         }
         this.db = new DatabaseSync(filename);
         if (filename !== ':memory:') chmodSync(filename, 0o600);
@@ -89,8 +101,9 @@ export class WorkspaceStore {
         try {
             const account = this.db.prepare('SELECT * FROM accounts WHERE email=?').get(email.trim().toLowerCase());
             const candidate = await derive(password, String(account?.salt || 'ghostwires-nonexistent-account'));
-            if (!account || !equal(candidate, String(account.password_hash)) || Number(account.locked_until) > this.clock()) {
-                if (account && Number(account.locked_until) <= this.clock()) this.db.prepare('UPDATE accounts SET failures=failures+1, locked_until=CASE WHEN failures>=4 THEN ? ELSE 0 END WHERE id=?').run(this.clock() + 15 * 60_000, String(account.id));
+            const current=account?this.db.prepare('SELECT * FROM accounts WHERE id=?').get(String(account.id)):undefined;
+            if (!current || !equal(candidate, String(current.password_hash)) || Number(current.locked_until) > this.clock()) {
+                if (current && Number(current.locked_until) <= this.clock()) this.db.prepare('UPDATE accounts SET failures=failures+1, locked_until=CASE WHEN failures>=4 THEN ? ELSE 0 END WHERE id=?').run(this.clock() + 15 * 60_000, String(current.id));
                 throw new TargetError('Email or password not recognised, or sign-in temporarily locked.', 401);
             }
             const token = randomBytes(32).toString('base64url');
