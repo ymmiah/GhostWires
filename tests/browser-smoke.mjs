@@ -168,6 +168,7 @@ try {
         await printable.emulateMedia({media:'print'});
         const pdf=await printable.pdf({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'13-print-ready-fixture.pdf'),format:'A4',printBackground:true,preferCSSPageSize:true});
         assert.equal(pdf.subarray(0,4).toString(),'%PDF');
+        assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length,1,'Small one-finding fixture should not create an orphan second page');
         await printable.close();
     }
 
