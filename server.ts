@@ -4,7 +4,7 @@ import './server/env';
 import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import { runRecon, runCrawl, ENGINE, VERSION } from './server/recon';
-import { safeFetch, TargetError } from './server/net';
+import { safeFetch, TargetError, normalizeTarget } from './server/net';
 import { rateLimit } from './server/rateLimit';
 import { listProviders, redact, byokOnly, getProvider } from './server/ai/providers';
 import { analyzeReport, describeImages, streamDebrief } from './server/ai/intel';
@@ -107,7 +107,7 @@ async function startServer() {
     app.post('/api/crawl', rateLimit('crawl', 3, 60_000), async (req: Request, res: Response) => {
         try {
             const { url, maxPages = 12, maxDepth = 2 } = req.body || {};
-            res.json(await withScanSlot(String(url || ''), () => runCrawl(String(url || ''), Number(maxPages), Math.min(Number(maxDepth) || 2, 3))));
+            res.json(await withScanSlot(String(url || ''), () => runCrawl(String(url || ''), maxPages, maxDepth)));
         } catch (e) { sendError(res, e); }
     });
 
@@ -167,13 +167,14 @@ async function startServer() {
     });
 
     // Hardened image/page proxy (SSRF-guarded, size-capped). Used for image thumbnails in the UI.
-    app.get('/api/proxy', rateLimit('proxy', 120, 60_000), async (req: Request, res: Response) => {
+    app.get('/api/proxy', noStore, rateLimit('proxy', 120, 60_000), async (req: Request, res: Response) => {
         try {
-            const r = await safeFetch(String(req.query.url || ''), { timeoutMs: 15000, maxBytes: 4 * 1024 * 1024 });
+            const imageTarget=normalizeTarget(String(req.query.url || ''));
+            const r = await safeFetch(imageTarget, { sameOrigin:imageTarget.origin, timeoutMs: 15000, maxBytes: 4 * 1024 * 1024 });
             const type = r.headers.get('content-type') || 'application/octet-stream';
-            if (type.startsWith('image/') && !/svg/i.test(type)) {
+            if (/^image\/(png|jpe?g|webp|gif)(?:;|$)/i.test(type)&&!r.truncated) {
                 res.setHeader('Content-Type', type);
-                res.setHeader('Cache-Control', 'public, max-age=3600');
+                res.setHeader('Cache-Control', 'no-store');
                 return res.send(r.body);
             }
             // Non-images are returned as inert text so they can never execute in our origin.

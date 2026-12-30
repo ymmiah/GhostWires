@@ -3,14 +3,25 @@ import type { HeadersAudit, HeaderFinding, Severity } from '../types';
 
 interface Check { header: string; weight: number; missing: Severity; note: string; validate?: (v: string) => string | null; }
 
+function hstsWeak(value:string):string|null{
+ const matches=value.split(';').map(x=>x.trim()).filter(x=>/^max-age\s*=/i.test(x));
+ if(matches.length!==1||!/^max-age\s*=\s*\d+$/i.test(matches[0]))return 'one valid max-age directive was not established';
+ const number=Number(matches[0].split('=')[1].trim());
+ return !Number.isSafeInteger(number)||number<15552000?'max-age is invalid or under 180 days':null;
+}
+function cspFrameAncestors(value:string):boolean{
+ // Only recognise simple, unambiguous restriction; other policies need manual interpretation.
+ const parts=value.split(';').map(x=>x.trim()).filter(x=>/^frame-ancestors(?:\s|$)/i.test(x));
+ return !value.includes(',')&&parts.length===1&&/^frame-ancestors\s+'(?:none|self)'$/i.test(parts[0]);
+}
 const CHECKS: Check[] = [
     { header: 'strict-transport-security', weight: 20, missing: 'high', note: 'HSTS forces HTTPS and prevents SSL-stripping.',
-      validate: v => { const m = v.match(/max-age=(\d+)/i); if (!m) return 'max-age missing'; if (+m[1] < 15552000) return `max-age ${m[1]}s is under 180 days`; return null; } },
+      validate: hstsWeak },
     { header: 'content-security-policy', weight: 25, missing: 'high', note: 'CSP mitigates XSS and data injection.',
       validate: v => /unsafe-inline|unsafe-eval/.test(v) && !/nonce-|strict-dynamic/.test(v) ? "allows 'unsafe-inline'/'unsafe-eval' without nonces" : (/default-src\s+\*/.test(v) ? 'default-src is wildcard' : null) },
-    { header: 'x-frame-options', weight: 10, missing: 'medium', note: 'Prevents clickjacking (or use CSP frame-ancestors).' },
+    { header: 'x-frame-options', weight: 10, missing: 'medium', note: 'Prevents clickjacking (or use CSP frame-ancestors).', validate: v=> /^(?:DENY|SAMEORIGIN)$/i.test(v.trim())?null:'expected DENY or SAMEORIGIN' },
     { header: 'x-content-type-options', weight: 10, missing: 'medium', note: 'Should be "nosniff" to block MIME sniffing.',
-      validate: v => v.toLowerCase().includes('nosniff') ? null : 'value is not nosniff' },
+      validate: v => v.trim().toLowerCase()==='nosniff' ? null : 'value is not nosniff' },
     { header: 'referrer-policy', weight: 10, missing: 'low', note: 'Controls how much referrer data leaks to other sites.',
       validate: v => /unsafe-url/i.test(v) ? 'unsafe-url leaks full URLs' : null },
     { header: 'permissions-policy', weight: 10, missing: 'low', note: 'Restricts powerful browser features (camera, geolocation…).' },
@@ -30,7 +41,7 @@ export function auditHeaders(headers: Headers, setCookies: string[], isHttps: bo
 
     for (const c of CHECKS) {
         let value = headers.get(c.header) ?? undefined;
-        if (c.header === 'x-frame-options' && !value && /frame-ancestors/i.test(headers.get('content-security-policy') || '')) {
+        if (c.header === 'x-frame-options' && !value && cspFrameAncestors(headers.get('content-security-policy') || '')) {
             findings.push({ header: c.header, present: true, value: '(via CSP frame-ancestors)', severity: 'info', note: 'Covered by CSP frame-ancestors.' });
             score += c.weight; continue;
         }
@@ -41,7 +52,7 @@ export function auditHeaders(headers: Headers, setCookies: string[], isHttps: bo
         if (!value) { findings.push({ header: c.header, present: false, severity: c.missing, note: c.note }); continue; }
         const problem = c.validate?.(value) || null;
         if (problem) { score += c.weight / 2; findings.push({ header: c.header, present: true, value, severity: 'low', note: `Weak: ${problem}.` }); }
-        else { score += c.weight; findings.push({ header: c.header, present: true, value, severity: 'info', note: 'OK' }); }
+        else { score += c.weight; findings.push({ header: c.header, present: true, value, severity: 'info', note: 'Present; basic hygiene check only, not proof of effective protection.' }); }
     }
 
     const disclosure = DISCLOSURE.filter(h => headers.get(h)).map(h => ({ header: h, value: headers.get(h)! }));

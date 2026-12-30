@@ -1,5 +1,15 @@
 # 👻 GhostWires Mk.IV
 
+## Native evidence workbench (development candidate)
+
+GhostWires' local tools complement the existing website assessment:
+
+- **Hash laboratory:** calculate SHA-256, SHA-384 or SHA-512 for a local file or text, and compare against a supplied digest.
+- **Indicator inspector:** validate domain, IP, web URL and hexadecimal digest formats without contacting the target. A format match is not a reputation or safety assessment.
+- **Evidence register:** record authorised, redacted observations and human review states, attach optional evidence digests, export a bounded integrity-checked JSON bundle and import it for fresh review. Imports do not preserve a prior assertion of confirmation.
+
+These are independently implemented utilities, not added external product integrations. No extra service, credential, network lookup or upload is required. Review record contents before exporting. The digest is not a digital signature. [Development and validation plan](docs/EVIDENCE-WORKBENCH.md).
+
 ## New in 4.2 — lightweight intelligence and owner workspace
 
 Matched CVEs can now show **CISA KEV** context, with current/stale/unavailable states, and related findings can be filtered by technical surface. An optional, collapsed **Workspace** panel adds sign-in, saved DNS-verified assessments, an evidence timeline and human review states. Owner/analyst/viewer permissions, tenant isolation and fixed retention protect saved data.

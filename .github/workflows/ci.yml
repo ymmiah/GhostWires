@@ -22,6 +22,20 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:smoke
+      - name: Install pinned test browser
+        run: npx --no-install playwright install --with-deps chromium --only-shell
+      - name: Browser acceptance (synthetic evidence; no live targets)
+        env:
+          GHOSTWIRES_QA_OUTPUT: browser-evidence
+        run: npm run test:browser
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghostwires-browser-evidence
+          path: browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Smoke test (server boots with no API keys, BYOK-only)
         env:
           PORT: 3000

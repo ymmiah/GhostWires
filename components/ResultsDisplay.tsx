@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import type { ReconReport, AIAnalysis, CrawlResult, ProviderInfo } from '../types';
 import { Card } from './Card';
-import { KV, Chip, CopyList, Score, Stat, sevTone } from './ui';
+import { KV, Chip, CopyList, Score, Stat, sevTone, safeExternalHref } from './ui';
 import { CrawlGraph } from './CrawlGraph';
 import { CopyToClipboard } from './CopyToClipboard';
 import { TechnologyInventory } from './TechnologyInventory';
+import { AssessmentWorkbench } from './AssessmentWorkbench';
+import type { ComparisonSnapshot } from '../contextEngine';
 import { AssessmentPanel } from './AssessmentPanel';
 
 interface Props {
@@ -19,11 +21,14 @@ interface Props {
     imageNotes: Record<string, { text: string; error?: string }>;
     isAnalyzingImages: boolean;
     onAnalyzeImages: (srcs: string[]) => void;
+    baseline: {snapshot:ComparisonSnapshot;source:'captured in this tab'|'imported digest-checked claim'}|null;
+    setBaseline:(a:Props['baseline'])=>void;
     onDownloadReport: () => void;
+    onDownloadHtml: () => void;
     onNewScan: () => void;
 }
 
-const TABS = ['Overview', 'Findings', 'Network', 'Headers', 'Tech', 'Contacts', 'Surface', 'Content', 'Crawl', 'AI Intel'] as const;
+const TABS = ['Overview', 'Findings', 'Evidence analysis', 'Network', 'Headers', 'Tech', 'Contacts', 'Surface', 'Content', 'Crawl', 'AI Intel'] as const;
 type Tab = typeof TABS[number];
 
 const btn = 'flex items-center gap-1 text-xs bg-hacker-dark hover:bg-hacker-dark-2 text-hacker-green font-bold py-1 px-3 border border-hacker-green/50 transition-all hover:text-cyber-blue hover:border-cyber-blue rounded-sm disabled:opacity-40 disabled:cursor-not-allowed';
@@ -46,6 +51,7 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
     const [tab, setTab] = useState<Tab>('Overview');
     const [crawlSize, setCrawlSize] = useState(12);
     const missingHeaders = r.headers.findings.filter(f => !f.present);
+    const sameOriginImages = r.images.filter(i=>{try{return !!safeExternalHref(i.src)&&new URL(i.src).origin===new URL(r.target.finalUrl).origin;}catch{return false;}});
     const internal = r.links.filter(l => l.type === 'internal');
     const external = r.links.filter(l => l.type === 'external');
 
@@ -56,16 +62,17 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                     <h2 className="text-2xl text-cyber-blue font-bold text-shadow-glow-blue">Reconnaissance Report</h2>
                     <p className="text-xs text-text-secondary">{r.engine} · {r.target.finalUrl} · {new Date(r.generatedAt).toLocaleString()} · {(r.durationMs / 1000).toFixed(1)}s</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <button className={btn} onClick={p.onNewScan}>New Scan</button>
                     <button className={btn} onClick={p.onDownloadReport}>Export JSON</button>
+                    <button className={btn} onClick={p.onDownloadHtml}>Print-ready HTML</button>
                 </div>
             </div>
 
-            <div className="flex flex-wrap gap-1 border-b border-hacker-green/30" role="tablist">
+            <div className="flex flex-wrap gap-1 border-b border-hacker-green/30 pb-2" role="tablist">
                 {TABS.map(t => (
                     <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                        className={`px-3 py-1 text-xs sm:text-sm uppercase tracking-wider border-t border-x -mb-px ${tab === t ? 'bg-hacker-dark-2 text-cyber-blue border-cyber-blue/60' : 'text-hacker-green/70 border-transparent hover:text-hacker-green'}`}>
+                        className={`px-3 py-2 rounded-md text-xs sm:text-sm font-medium border ${tab === t ? 'bg-hacker-dark-2 text-cyber-blue border-cyber-blue/60' : 'text-hacker-green/70 border-transparent hover:text-hacker-green'}`}>
                         {t}{t === 'AI Intel' && p.aiState.loading ? ' …' : ''}
                     </button>
                 ))}
@@ -75,37 +82,45 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                 <div className="border border-yellow-500/40 bg-yellow-500/5 text-yellow-300 text-xs p-2 space-y-0.5">{r.notes.map(n => <p key={n}>⚠ {n}</p>)}</div>
             )}
 
+            {tab === 'Evidence analysis' && <AssessmentWorkbench report={r} baseline={p.baseline} setBaseline={p.setBaseline} onDownloadHtml={p.onDownloadHtml} onDownloadReport={p.onDownloadReport} />}
             {tab === 'Overview' && (
                 <div className="space-y-3 animate-fade-in">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <Stat label="Exposure observations" value={r.assessment ? r.assessment.findings.filter(f => f.status === 'observed-exposure').length : 'Unknown'} />
+                        <Stat label="Advisory candidates" value={r.assessment ? r.assessment.findings.filter(f => f.status === 'potential-vulnerability').length : 'Unknown'} />
+                        <Stat label="Completed checks" value={r.assessment?.coverage.length ? r.assessment.coverage.filter(c => c.status === 'completed').length + '/' + r.assessment.coverage.length : 'Unknown'} />
+                        <Stat label="Review coverage gaps" value={r.assessment?.coverage.length ? r.assessment.coverage.filter(c => c.status !== 'completed').length : 'Unknown'} tone="text-yellow-300" />
+                    </div>
+                    <p className="text-xs text-text-secondary">An empty finding list does not establish that the target is secure. Review the coverage and evidence for every check.</p>
                     <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
                         <Stat label="HTTP status" value={r.target.status} tone={r.target.status < 400 ? 'text-hacker-green' : 'text-hacker-red'} />
-                        <Stat label="Header grade" value={r.headers.grade} tone={r.headers.score >= 65 ? 'text-hacker-green' : 'text-hacker-red'} />
-                        <Stat label="TLS days left" value={r.tls.daysRemaining ?? '—'} tone={(r.tls.daysRemaining ?? 0) > 14 ? 'text-hacker-green' : 'text-hacker-red'} />
+                        <Stat label="Header hygiene" value={r.headers.grade} tone={r.headers.score >= 65 ? 'text-hacker-green' : 'text-hacker-red'} />
+                        <Stat label="TLS days left" value={r.tls.daysRemaining ?? 'Unknown'} tone={r.tls.daysRemaining == null ? 'text-text-secondary' : r.tls.daysRemaining > 14 ? 'text-hacker-green' : 'text-hacker-red'} />
                         <Stat label="Technologies" value={r.tech.length} />
                         <Stat label="Emails / phones" value={`${r.contacts.emails.length}/${r.contacts.phones.length}`} />
                         <Stat label="Social profiles" value={r.contacts.socials.length} />
-                        <Stat label="CT subdomains" value={r.ct.enabled ? r.ct.subdomains.length : 'off'} />
-                        <Stat label="A11y score" value={r.accessibility.score} tone={r.accessibility.score >= 80 ? 'text-hacker-green' : 'text-yellow-400'} />
+                        <Stat label="CT subdomains" value={r.ct.enabled ? r.ct.error ? 'Unknown' : r.ct.subdomains.length : 'Off'} />
+                        <Stat label="Static a11y estimate" value={r.target.contentInspection === 'complete' ? r.accessibility.score : 'Unknown'} tone={r.target.contentInspection !== 'complete' ? 'text-text-secondary' : r.accessibility.score >= 80 ? 'text-hacker-green' : 'text-yellow-400'} />
                     </div>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
                         <Card title="Target" icon={<GlobeIcon />}>
                             <KV label="Input" value={r.target.input} />
                             <KV label="Final URL" value={r.target.finalUrl} copy={r.target.finalUrl} />
-                            <KV label="Registrable domain" value={r.target.registrableDomain} />
+                            <KV label={r.target.domainScope === 'exact-host' ? 'DNS scope (exact hostname)' : 'Legacy estimated domain'} value={r.target.registrableDomain} />
                             <KV label="Resolved IPs" value={r.dns.a.concat(r.dns.aaaa).join(', ') || r.target.resolvedIPs.join(', ')} />
                             <KV label="Content" value={`${r.target.contentType} · ${(r.target.bytes / 1024).toFixed(1)} KB · ${r.target.responseTimeMs} ms`} />
                             {r.target.redirectChain.length > 0 && <KV label="Redirects" value={r.target.redirectChain.map(h => `${h.status} ${h.url}`).join(' → ')} />}
                             <KV label="Title" value={r.meta.title} />
                             <KV label="Description" value={r.meta.description} />
                         </Card>
-                        <Card title="AI Executive Summary" icon={<BrainIcon />}>
+                        <Card title="Optional AI advisory" icon={<BrainIcon />}>
                             {p.analysis ? <p className="text-sm text-text-primary">{p.analysis.summary}</p>
                                 : p.aiState.loading ? <p className="text-sm text-text-secondary">Analysing verified facts with {p.provider?.label}…</p>
                                 : <p className="text-sm text-text-secondary">{p.aiState.error || 'AI layer idle.'} <button className="underline text-cyber-blue" onClick={p.onRunAI} disabled={!p.provider?.configured}>Run AI analysis</button></p>}
                             {p.analysis && <p className="text-[10px] text-text-secondary mt-2">via {p.analysis.provider} · {p.analysis.model} — generated from collected facts only</p>}
                         </Card>
                     </div>
-                    <Card title="Top findings" icon={<ShieldIcon />}>
+                    <Card title="Observed indicators" icon={<ShieldIcon />}>
                         {r.assessment && <div className="mb-3 text-xs text-text-primary"><strong className="text-cyber-blue">{r.assessment.findings.length} structured exposure/advisory findings.</strong> <button className="underline text-cyber-blue" onClick={() => setTab('Findings')}>Review evidence and coverage</button><p className="mt-1 text-text-secondary">Header observations below are hygiene indicators, not proof of an exploitable vulnerability.</p></div>}
                         <ul className="text-sm space-y-1">
                             {missingHeaders.filter(f => f.severity === 'high').map(f => <li key={f.header}><Chip tone="red">high</Chip> Missing <code>{f.header}</code> — {f.note}</li>)}
@@ -113,7 +128,7 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                             {r.headers.disclosure.map(d => <li key={d.header}><Chip tone="blue">disclosure</Chip> <code>{d.header}: {d.value}</code></li>)}
                             {r.tls.available && r.tls.authorized === false && <li><Chip tone="red">tls</Chip> Certificate not trusted: {r.tls.authorizationError}</li>}
                             {r.forms.some(f => f.hasPassword && !f.action.startsWith('https:')) && <li><Chip tone="red">forms</Chip> Password form posts over non-HTTPS action.</li>}
-                            {!r.securityTxt.found && <li><Chip>info</Chip> No security.txt published (RFC 9116).</li>}
+                            {!r.securityTxt.found && <li><Chip>info</Chip> {r.securityTxt.status === 'not-observed' ? 'No security.txt contact record observed in checked paths.' : 'security.txt availability unknown.'}</li>}
                         </ul>
                     </Card>
                 </div>
@@ -135,8 +150,8 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                     </Card>
                     <div className="space-y-2">
                         <Card title="Email Security (SPF / DMARC)" icon={<MailIcon />}>
-                            <KV label="SPF" value={r.dns.emailSecurity.spf} />
-                            <KV label="DMARC" value={r.dns.emailSecurity.dmarc} />
+                            <KV label="SPF" value={r.dns.emailSecurity.spf || (r.dns.emailSecurity.recordStates?.spf === 'not-observed' ? 'Not observed' : 'Unknown / not identified')} />
+                            <KV label="DMARC" value={r.dns.emailSecurity.dmarc || (r.dns.emailSecurity.recordStates?.dmarc === 'not-observed' ? 'Not observed' : 'Unknown / not identified')} />
                             <KV label="Policy" value={r.dns.emailSecurity.dmarcPolicy && <Chip tone={r.dns.emailSecurity.dmarcPolicy === 'reject' ? 'green' : r.dns.emailSecurity.dmarcPolicy === 'quarantine' ? 'blue' : 'yellow'}>{r.dns.emailSecurity.dmarcPolicy}</Chip>} />
                             <ul className="text-xs text-yellow-300 mt-1 list-disc list-inside">{r.dns.emailSecurity.findings.map(f => <li key={f}>{f}</li>)}</ul>
                         </Card>
@@ -219,7 +234,7 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
 
             {tab === 'Surface' && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 animate-fade-in">
-                    <Card title={`Certificate Transparency (${r.ct.subdomains.length})`} icon={<RadarIcon />}>
+                    <Card title={`Certificate Transparency (${r.ct.error ? 'unknown' : r.ct.enabled ? r.ct.subdomains.length : 'off'})`} icon={<RadarIcon />}>
                         {!r.ct.enabled ? <p className="text-sm text-text-secondary">Disabled for this scan.</p> : r.ct.error ? <p className="text-sm text-yellow-300">{r.ct.error}</p> : (<>
                             <p className="text-xs text-text-secondary mb-1">{r.ct.certCount} unexpired certificates in public CT logs (crt.sh).</p>
                             <CopyList items={r.ct.subdomains} max="max-h-72" />
@@ -229,22 +244,23 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                         <Card title="Wayback Machine" icon={<DocIcon />}>
                             {!r.wayback.enabled ? <p className="text-sm text-text-secondary">Disabled for this scan.</p> : (<>
                                 <KV label="First seen" value={r.wayback.firstSeen} />
-                                <KV label="Latest snapshot" value={r.wayback.closestUrl && <a className="text-hacker-green hover:underline" href={r.wayback.closestUrl} target="_blank" rel="noopener noreferrer">{r.wayback.closestTimestamp}</a>} />
+                                <KV label="Latest snapshot" value={r.wayback.closestUrl && safeExternalHref(r.wayback.closestUrl) && <a className="text-hacker-green hover:underline" href={safeExternalHref(r.wayback.closestUrl)!} target="_blank" rel="noopener noreferrer">{r.wayback.closestTimestamp}</a>} />
                                 <KV label="Months with captures" value={r.wayback.snapshotCount} />
                                 {r.wayback.error && <p className="text-xs text-yellow-300">{r.wayback.error}</p>}
                             </>)}
                         </Card>
                         <Card title="security.txt" icon={<ShieldIcon />}>
-                            {r.securityTxt.found ? (<><KV label="URL" value={r.securityTxt.url} /><KV label="Contact" value={r.securityTxt.contact.join(', ')} /><KV label="Policy" value={r.securityTxt.policy.join(', ')} /><KV label="Expires" value={r.securityTxt.expires} /></>) : <p className="text-sm text-text-secondary">Not published.</p>}
+                            {r.securityTxt.found ? (<><KV label="URL" value={r.securityTxt.url} /><KV label="Contact" value={r.securityTxt.contact.join(', ')} /><KV label="Policy" value={r.securityTxt.policy.join(', ')} /><KV label="Expires" value={r.securityTxt.expires} /></>) : <p className="text-sm text-text-secondary">{r.securityTxt.status === 'not-observed' ? 'No contact record observed in checked paths.' : 'Unknown; lookup unavailable or not recorded.'}</p>}
                         </Card>
-                        <Card title={`robots.txt ${r.robots.found ? '' : '(not found)'}`} icon={<SpiderIcon />}>
+                        <Card title={`robots.txt ${r.robots.found ? '' : r.robots.error ? '(unknown)' : '(not observed)'}`} icon={<SpiderIcon />}>
+                            {r.robots.error&&<p className="text-sm text-yellow-300">{r.robots.error}</p>}
                             {r.robots.found && (<>
                                 {r.robots.crawlDelay !== undefined && <KV label="Crawl-delay" value={`${r.robots.crawlDelay}s`} />}
                                 <details open><summary className="cursor-pointer text-hacker-green text-sm">Disallowed paths ({r.robots.disallow.length})</summary><CopyList items={r.robots.disallow} max="max-h-40" /></details>
                                 <KV label="Declared sitemaps" value={r.robots.sitemaps.join(', ')} />
                             </>)}
                         </Card>
-                        <Card title={`Sitemap ${r.sitemap.found ? `(${r.sitemap.urlCount} URLs)` : '(not found)'}`} icon={<DocIcon />}>
+                        <Card title={`Sitemap ${r.sitemap.found ? `(${r.sitemap.urlCount} URLs)` : r.sitemap.status === 'not-observed' ? '(not observed)' : '(unknown)'}`} icon={<DocIcon />}>
                             {r.sitemap.found && (<>
                                 <KV label="Source" value={r.sitemap.source} />
                                 {r.sitemap.nestedSitemaps.length > 0 && <details><summary className="cursor-pointer text-hacker-green text-sm">Child sitemaps ({r.sitemap.nestedSitemaps.length})</summary><CopyList items={r.sitemap.nestedSitemaps} link /></details>}
@@ -266,8 +282,8 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                         {Object.keys(r.meta.og).length > 0 && <details><summary className="cursor-pointer text-hacker-green text-sm">Open Graph ({Object.keys(r.meta.og).length})</summary>{Object.entries(r.meta.og).map(([k, v]) => <KV key={k} label={`og:${k}`} value={v} />)}</details>}
                         {Object.keys(r.meta.twitter).length > 0 && <details><summary className="cursor-pointer text-hacker-green text-sm">Twitter card ({Object.keys(r.meta.twitter).length})</summary>{Object.entries(r.meta.twitter).map(([k, v]) => <KV key={k} label={`twitter:${k}`} value={v} />)}</details>}
                     </Card>
-                    <Card title="Accessibility Audit" icon={<UserIcon />} headerActions={<Score value={r.accessibility.score} label="a11y" />}>
-                        {r.accessibility.issues.length ? r.accessibility.issues.map(i => (
+                    <Card title="Accessibility Audit" icon={<UserIcon />} headerActions={r.target.contentInspection==='complete'?<Score value={r.accessibility.score} label="a11y" />:<Chip>Unknown</Chip>}>
+                        {r.target.contentInspection!=='complete'?<p className="text-sm text-text-secondary">Complete HTML evidence was not established; accessibility status remains unknown.</p>:r.accessibility.issues.length ? r.accessibility.issues.map(i => (
                             <div key={i.description} className="flex items-center gap-2 text-sm py-0.5"><Chip tone={sevTone(i.impact)}>{i.impact}</Chip><span className="text-text-primary">{i.description}</span><span className="text-text-secondary">×{i.count}</span></div>
                         )) : <p className="text-sm text-hacker-green">No heuristic issues detected.</p>}
                         <p className="text-[10px] text-text-secondary mt-1">WCAG-inspired static heuristics on the served HTML — not a substitute for a full audit.</p>
@@ -279,13 +295,13 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                         {r.forms.length > 0 && <details><summary className="cursor-pointer text-hacker-green text-sm">Forms ({r.forms.length})</summary>{r.forms.map((f, i) => <p key={i} className="text-xs text-text-secondary">{f.method} {f.action} · {f.inputs} inputs{f.hasPassword ? ' · password' : ''}</p>)}</details>}
                     </Card>
                     <Card title={`Images (${r.images.length})`} icon={<DocIcon />} bodyClassName="!p-1" headerActions={
-                        <button className={btn} disabled={p.isAnalyzingImages || !p.provider?.configured || !p.provider?.vision} onClick={() => p.onAnalyzeImages(r.images.slice(0, 6).map(i => i.src))}
+                        <button className={btn} disabled={p.isAnalyzingImages || !p.provider?.configured || !p.provider?.vision || !sameOriginImages.length} onClick={() => p.onAnalyzeImages(sameOriginImages.slice(0, 6).map(i => i.src))}
                             title={p.provider && !p.provider.vision ? `${p.provider.label} model has no vision support` : 'Describe up to 6 images with the AI vision model'}>
                             {p.isAnalyzingImages ? 'Analysing…' : p.provider && !p.provider.vision ? 'Vision n/a' : 'AI Vision'}
                         </button>}>
-                        {r.images.length ? (
+                        {sameOriginImages.length ? (
                             <div className="grid grid-cols-3 sm:grid-cols-4 gap-1 max-h-96 overflow-y-auto">
-                                {r.images.slice(0, 40).map(img => (
+                                {sameOriginImages.slice(0, 40).map(img => (
                                     <div key={img.src} className="group relative aspect-square bg-hacker-dark">
                                         <img src={proxied(img.src)} alt={img.alt} loading="lazy" className="w-full h-full object-contain" onError={e => { (e.currentTarget.parentElement as HTMLElement).style.opacity = '0.3'; }} />
                                         <div className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 transition-opacity p-1 text-[10px] overflow-y-auto">
@@ -347,7 +363,7 @@ export const ResultsDisplay: React.FC<Props> = (p) => {
                             </Card>
                             <Card title="Linguistic Profile" icon={<DocIcon />}>
                                 <div className="flex gap-3 items-center">
-                                    <Score value={Math.round((p.analysis.sentiment + 1) * 50)} grade={p.analysis.sentiment.toFixed(2)} label="sentiment" />
+                                    <Stat label="Sentiment" value={p.analysis.sentiment == null ? 'Not assessed' : p.analysis.sentiment.toFixed(2)} />
                                     <div><KV label="Language" value={p.analysis.language} /><KV label="Readability" value={p.analysis.readability} /></div>
                                 </div>
                                 <div className="flex flex-wrap gap-1 mt-2">{p.analysis.keyTopics.map(t => <Chip key={t} tone="blue">{t}</Chip>)}</div>

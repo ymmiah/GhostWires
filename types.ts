@@ -10,7 +10,9 @@ export interface TargetInfo {
     url: string;
     finalUrl: string;
     hostname: string;
-    registrableDomain: string;
+    registrableDomain: string; // compatibility label; exact host when domainScope is set
+    domainScope?: 'exact-host';
+    contentInspection?: 'complete' | 'partial' | 'not-assessed';
     status: number;
     contentType: string;
     bytes: number;
@@ -34,6 +36,7 @@ export interface DNSIntel {
         dmarc: string | null;
         dmarcPolicy: string | null;
         findings: string[];
+        recordStates?: Record<'spf' | 'dmarc' | 'mx' | 'caa', 'observed' | 'not-observed' | 'unknown'>;
     };
     errors: string[];
     resolver: 'system' | 'doh';
@@ -126,13 +129,14 @@ export interface RobotsIntel {
 
 export interface SitemapIntel {
     found: boolean;
+    status?: 'observed' | 'not-observed' | 'unknown';
     source?: string;
     urlCount: number;
     sample: string[];
     nestedSitemaps: string[];
 }
 
-export interface SecurityTxt { found: boolean; url?: string; contact: string[]; policy: string[]; expires?: string; }
+export interface SecurityTxt { found: boolean; status?: 'observed' | 'not-observed' | 'unknown'; url?: string; contact: string[]; policy: string[]; expires?: string; }
 
 export interface CTIntel { enabled: boolean; subdomains: string[]; certCount: number; error?: string; }
 
@@ -193,6 +197,7 @@ export interface SurfaceFinding {
 }
 export interface AssessmentCoverage {
     checkId: string;
+    asset?: string; // exact response scope; absent in legacy assessments
     label: string;
     status: 'completed' | 'partial' | 'not-assessed' | 'blocked' | 'error';
     detail: string;
@@ -262,7 +267,7 @@ export interface AIAnalysis {
     provider: AIProviderId;
     model: string;
     summary: string;
-    sentiment: number;
+    sentiment: number | null;
     readability: string;
     language: string;
     keyTopics: string[];

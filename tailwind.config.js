@@ -5,21 +5,21 @@ export default {
           extend: {
             colors: {
               'hacker-green': '#00ff41',
-              'hacker-green-dark': '#008f11',
+              'hacker-green-dark': '#277c6b',
               'cyber-blue': '#00bfff',
-              'hacker-dark': '#0d0d0d',
-              'hacker-dark-2': '#1a1a1a',
-              'hacker-red': '#ff0033',
+              'hacker-dark': '#080f13',
+              'hacker-dark-2': '#101e23',
+              'hacker-red': '#ff8585',
               'text-primary': '#e5e7eb',
-              'text-secondary': '#9ca3af',
+              'text-secondary': '#a8b8ca',
             },
             fontFamily: {
               mono: ['ui-monospace', 'Menlo', 'Monaco', 'Cascadia Mono', 'Segoe UI Mono', 'Roboto Mono', 'Oxygen Mono', 'Ubuntu Monospace', 'Source Code Pro', 'Fira Mono', 'Droid Sans Mono', 'Courier New', 'monospace'],
             },
             boxShadow: {
-              'glow-green': '0 0 5px #00ff41, 0 0 10px #00ff41, 0 0 15px #00ff41',
-              'glow-blue': '0 0 5px #00bfff, 0 0 10px #00bfff',
-              'glow-red': '0 0 5px #ff0033, 0 0 10px #ff0033',
+              'glow-green': '0 0 12px rgba(57,245,139,.35)',
+              'glow-blue': '0 0 12px rgba(67,214,255,.35)',
+              'glow-red': '0 0 5px #ff8585, 0 0 10px #ff8585',
             },
             keyframes: {
               blink: {

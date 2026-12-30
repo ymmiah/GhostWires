@@ -17,6 +17,8 @@ async function doh(name: string, type: keyof typeof TYPE): Promise<string[]> {
         const r = await fetch(`${DOH}?name=${encodeURIComponent(name)}&type=${type}`, { headers: { Accept: 'application/dns-json' }, signal: ctrl.signal });
         if (!r.ok) throw new Error(`DoH HTTP ${r.status}`);
         const j: any = await r.json();
+        if (!j || !Number.isInteger(j.Status) || ![0, 3].includes(j.Status) || j.TC === true || (j.Answer !== undefined && !Array.isArray(j.Answer))) throw new Error('DNS response incomplete or failed');
+        if (j.Status === 3) return [];
         return (j.Answer || []).filter((a: any) => a.type === TYPE[type]).map((a: any) => String(a.data));
     } finally { clearTimeout(t); }
 }
@@ -40,7 +42,7 @@ async function dohIntel(hostname: string, apex: string, errors: string[]): Promi
 
 async function attempt<T>(label: string, fn: () => Promise<T>, errors: string[], fallback: T): Promise<T> {
     try { return await fn(); } catch (e: any) {
-        if (!['ENODATA', 'ENOTFOUND', 'ENOTIMP', 'ESERVFAIL'].includes(e?.code)) errors.push(`${label}: ${e?.code || e?.message}`);
+        if (!['ENODATA', 'ENOTFOUND'].includes(e?.code)) errors.push(`${label}: ${e?.code || e?.message}`);
         return fallback;
     }
 }
@@ -68,7 +70,7 @@ export async function dnsIntel(hostname: string, apex: string): Promise<DNSIntel
             const viaDoh = await dohIntel(hostname, apex, errors);
             if (viaDoh.a.length || viaDoh.ns.length) {
                 base = viaDoh; resolverUsed = 'doh';
-                dmarcRecords = (await doh(`_dmarc.${apex}`, 'TXT').catch(() => [])).map(unq);
+                dmarcRecords = (await doh(`_dmarc.${apex}`, 'TXT').catch(e => { errors.push(`DoH DMARC: ${e.message}`); return []; })).map(unq);
             }
         } catch (e: any) { errors.push(`DoH fallback failed: ${e.message}`); }
     }
@@ -81,18 +83,7 @@ export async function dnsIntel(hostname: string, apex: string): Promise<DNSIntel
             : await attempt(`PTR ${ip}`, () => resolver.reverse(ip), errors, []);
     }));
 
-    const spf = txt.find(t => /^v=spf1/i.test(t)) || null;
-    const dmarc = dmarcRecords.find(t => /^v=DMARC1/i.test(t)) || null;
-    const dmarcPolicy = dmarc?.match(/;\s*p=([a-z]+)/i)?.[1]?.toLowerCase() || null;
-    const findings: string[] = [];
-    if (!spf) findings.push('No SPF record — domain may be spoofable in email.');
-    else if (/\+all\b/.test(spf)) findings.push('SPF uses "+all" (allows any sender) — very weak.');
-    else if (/\?all\b/.test(spf)) findings.push('SPF ends in "?all" (neutral) — weak enforcement.');
-    else if (/~all\b/.test(spf)) findings.push('SPF soft-fails ("~all") — consider "-all" once verified.');
-    if (!dmarc) findings.push('No DMARC record at _dmarc.' + apex + '.');
-    else if (dmarcPolicy === 'none') findings.push('DMARC policy is "none" (monitor only).');
-    if (!mx.length) findings.push('No MX records — domain does not receive mail (or uses null MX).');
-    if (!caa.length) findings.push('No CAA records — any CA may issue certificates for this domain.');
+    const emailSecurity = evaluateMailRecords({ txt, dmarcRecords, mx, caa, errors, apex, resolverUsed });
 
     // SaaS footprint: verification tokens + SPF includes reveal third-party services in use.
     const saas = new Set<string>();
@@ -114,6 +105,43 @@ export async function dnsIntel(hostname: string, apex: string): Promise<DNSIntel
     return {
         saasFootprint: [...saas].sort(),
         a, aaaa, cname, mx: mx.sort((x, y) => x.priority - y.priority), ns, txt, soa, caa, reverse,
-        emailSecurity: { spf, dmarc, dmarcPolicy, findings }, errors, resolver: resolverUsed as 'system' | 'doh',
+        emailSecurity, errors, resolver: resolverUsed as 'system' | 'doh',
     };
+}
+
+
+// A failed lookup is not evidence that a record is absent. Historical reports
+// have no per-record state; their callers must not infer a successful lookup.
+export function evaluateMailRecords(input: {
+    txt: string[]; dmarcRecords: string[]; mx: DNSIntel['mx']; caa: string[];
+    errors: string[]; apex: string; resolverUsed: string;
+}): DNSIntel['emailSecurity'] {
+    const { txt, dmarcRecords, mx, caa, errors, apex, resolverUsed } = input;
+    const status = (label: string, count: number): 'observed' | 'not-observed' | 'unknown' => {
+        // DoH uses TXT twice; a failed TXT lookup is conservatively unknown.
+        const labels = label === 'DMARC' ? ['DMARC', 'TXT'] : [label];
+        const failed = errors.some(e => labels.some(l => e.startsWith((resolverUsed === 'doh' ? 'DoH ' : '') + l + ':')));
+        return count > 0 ? 'observed' : failed ? 'unknown' : 'not-observed';
+    };
+    const spfs = txt.filter(t => /^v=spf1(?:\s|$)/i.test(t));
+    const dmarcs = dmarcRecords.filter(t => /^v=DMARC1(?:\s*;|$)/i.test(t));
+    const spf = spfs.length === 1 ? spfs[0] : null;
+    const dmarc = dmarcs.length === 1 ? dmarcs[0] : null;
+    const dmarcPolicy = dmarc?.match(/;\s*p\s*=\s*(reject|quarantine|none)\s*(?:;|$)/i)?.[1]?.toLowerCase() || null;
+    const recordStates = { spf: status('TXT', spfs.length), dmarc: status('DMARC', dmarcs.length), mx: status('MX', mx.length), caa: status('CAA', caa.length) };
+    const findings: string[] = [];
+    if (spfs.length > 1) findings.push('Multiple SPF records observed; review configuration.');
+    else if (recordStates.spf === 'not-observed') findings.push('No SPF record returned for this domain.');
+    else if (spf && /(?:^|\s)\+?all(?:\s|$)/i.test(spf)) findings.push('SPF permits all senders; review the actual sending policy.');
+    else if (spf && /(?:^|\s)\?all(?:\s|$)/i.test(spf)) findings.push('SPF uses neutral enforcement.');
+    else if (spf && /(?:^|\s)~all(?:\s|$)/i.test(spf)) findings.push('SPF uses soft-fail; review authorised senders before changing it.');
+    if (dmarcs.length > 1) findings.push('Multiple DMARC records observed; review configuration.');
+    else if (recordStates.dmarc === 'not-observed') findings.push('No DMARC record returned at _dmarc.' + apex + '; inherited parent policy was not assessed.');
+    else if (dmarcPolicy === 'none') findings.push('DMARC policy is monitor-only.');
+    else if (dmarc && !dmarcPolicy) findings.push('DMARC policy could not be interpreted; review the record.');
+    if (recordStates.mx === 'not-observed') findings.push('No explicit MX record returned; this does not prove mail delivery is unavailable.');
+    if (mx.length === 1 && mx[0].priority === 0 && ['.', ''].includes(mx[0].exchange)) findings.push('A null MX record explicitly declares no mail reception.');
+    if (recordStates.caa === 'not-observed') findings.push('No CAA record returned at this domain; inherited CAA policy was not assessed.');
+    for (const [label, state] of Object.entries(recordStates)) if (state === 'unknown') findings.push(label.toUpperCase() + ' lookup unavailable; no absence conclusion.');
+    return { spf, dmarc, dmarcPolicy, findings, recordStates };
 }
