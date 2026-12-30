@@ -53,7 +53,8 @@ export async function robotsIntel(origin: string, policy: Pick<SafeFetchOptions,
         try {
             const res = await safeFetch(`${origin}/robots.txt`, { timeoutMs: 8000, maxBytes: 512 * 1024, accept: 'text/plain', ...policy });
             if (res.truncated || [401, 403, 429].includes(res.status) || res.status >= 500) return { found: false, disallow: [], allow: [], sitemaps: [], error: 'Robots policy unavailable or incomplete.' };
-            if (res.status !== 200 || /<html/i.test(res.text.slice(0, 500))) return { found: false, disallow: [], allow: [], sitemaps: [] };
+            if ([404,410].includes(res.status))return {found:false,disallow:[],allow:[],sitemaps:[]};
+            if(res.status!==200||/<html/i.test(res.text.slice(0,500)))return {found:false,disallow:[],allow:[],sitemaps:[],error:'Robots response was not a usable policy.'};
             return parseRobots(res.text, 'GhostWires');
         } catch { return { found: false, disallow: [], allow: [], sitemaps: [], error: 'Robots request failed.' }; }
     });
@@ -61,19 +62,22 @@ export async function robotsIntel(origin: string, policy: Pick<SafeFetchOptions,
 
 export async function sitemapIntel(origin: string, robots: RobotsIntel, policy: Pick<SafeFetchOptions, 'sameOrigin' | 'signal'> = {}): Promise<SitemapIntel> {
     const candidates = [...robots.sitemaps, `${origin}/sitemap.xml`, `${origin}/sitemap_index.xml`];
+    let incomplete=new Set(candidates).size>4;
     for (const src of [...new Set(candidates)].slice(0, 4)) {
         try {
-            const res = await safeFetch(src, { timeoutMs: 10000, maxBytes: 5 * 1024 * 1024, accept: 'application/xml,text/xml', ...policy });
+            const u=new URL(src,origin); if(u.origin!==origin){incomplete=true;continue;}
+            const res = await safeFetch(u, { timeoutMs: 10000, maxBytes: 5 * 1024 * 1024, accept: 'application/xml,text/xml', ...policy, sameOrigin:origin });
+            if(res.truncated||![200,404,410].includes(res.status)){incomplete=true;continue;}
             if (res.status !== 200 || !/<(urlset|sitemapindex)/i.test(res.text)) continue;
             const locs = [...res.text.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+?)\s*(?:\]\]>)?\s*<\/loc>/gi)].map(m => m[1]);
             const isIndex = /<sitemapindex/i.test(res.text);
             return {
-                found: true, source: src, urlCount: isIndex ? 0 : locs.length,
+                found: true, status: 'observed', source: src, urlCount: isIndex ? 0 : locs.length,
                 sample: isIndex ? [] : locs.slice(0, 50), nestedSitemaps: isIndex ? locs.slice(0, 50) : [],
             };
-        } catch { /* try next */ }
+        } catch { incomplete=true; }
     }
-    return { found: false, urlCount: 0, sample: [], nestedSitemaps: [] };
+    return { found: false, status: incomplete?'unknown':'not-observed', urlCount: 0, sample: [], nestedSitemaps: [] };
 }
 
 export async function securityTxtIntel(origin: string, policy: Pick<SafeFetchOptions, 'sameOrigin' | 'signal'> = {}): Promise<SecurityTxt> {
@@ -84,7 +88,8 @@ export async function securityTxtIntel(origin: string, policy: Pick<SafeFetchOpt
             if (res.truncated || (res.status !== 200 && ![404, 410].includes(res.status))) { incomplete = true; continue; }
             if (res.status !== 200 || !/contact\s*:/i.test(res.text) || /<html/i.test(res.text.slice(0, 300))) continue;
             const field = (f: string) => [...res.text.matchAll(new RegExp(`^${f}\\s*:\\s*(.+)$`, 'gim'))].map(m => m[1].trim());
-            return { found: true, status: 'observed', url: origin + path, contact: field('Contact'), policy: field('Policy'), expires: field('Expires')[0] };
+            const contact=field('Contact'); if(!contact.length)continue;
+            return { found: true, status: 'observed', url: origin + path, contact, policy: field('Policy'), expires: field('Expires')[0] };
         } catch { incomplete = true; }
     }
     return { found: false, status: incomplete ? 'unknown' : 'not-observed', contact: [], policy: [] };

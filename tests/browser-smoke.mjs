@@ -157,7 +157,19 @@ try {
     await page.getByRole('button', {name:'Print-ready HTML', exact:true}).click();
     const download = await downloadPromise;
     assert.match(download.suggestedFilename(), /^ghostwires-evidence-.*\.html$/);
-    if (process.env.GHOSTWIRES_QA_OUTPUT) await download.saveAs(path.join(process.env.GHOSTWIRES_QA_OUTPUT, '04-print-ready-fixture.html'));
+    if (process.env.GHOSTWIRES_QA_OUTPUT) {
+        const reportPath=path.resolve(process.env.GHOSTWIRES_QA_OUTPUT,'04-print-ready-fixture.html');
+        await download.saveAs(reportPath);
+        const {pathToFileURL}=await import('node:url');
+        const printable=await context.newPage();
+        await printable.goto(pathToFileURL(reportPath).href);
+        await printable.getByRole('heading',{name:'Security assessment evidence'}).waitFor();
+        await printable.getByText('CVE-2026-12345',{exact:false}).waitFor();
+        await printable.emulateMedia({media:'print'});
+        const pdf=await printable.pdf({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'13-print-ready-fixture.pdf'),format:'A4',printBackground:true,preferCSSPageSize:true});
+        assert.equal(pdf.subarray(0,4).toString(),'%PDF');
+        await printable.close();
+    }
 
     await page.getByText('listed — known exploitation elsewhere', { exact: false }).waitFor();
     await page.getByLabel('Related surface').selectOption('fixture-group');

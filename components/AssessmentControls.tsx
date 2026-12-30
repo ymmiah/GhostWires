@@ -38,7 +38,7 @@ export const AssessmentControls: React.FC<{ url: string; disabled: boolean; onCh
             <label className="flex gap-2 items-center"><input type="radio" name="assessment-mode" checked={mode === 'public'} onChange={() => { setMode('public'); change('public'); }} /> Public surface</label>
             <label className="flex gap-2 items-center"><input type="radio" name="assessment-mode" checked={mode === 'owner'} onChange={() => { setMode('owner'); change('owner'); }} /> Verified owner</label>
         </div>
-        <p className="text-text-secondary">{mode === 'public' ? 'Examines the requested page and existing OSINT sources. Does not request configuration or administration paths.' : 'Requires DNS control. Adds five bounded, read-only checks on the exact origin: .env, phpinfo, phpMyAdmin, Adminer and Git HEAD. No login attempts or database queries.'}</p>
+        <p className="text-text-secondary">{mode === 'public' ? 'Examines the exact authorised origin and existing public evidence. Redirects outside that origin are blocked; enter the final authorised URL if needed. Does not request configuration or administration paths.' : 'Requires DNS control. Adds five bounded, read-only checks on the exact origin: .env, phpinfo, phpMyAdmin, Adminer and Git HEAD. No login attempts or database queries.'}</p>
         {mode === 'owner' && <>
             <button type="button" className={btn} onClick={createProof}>{busy ? 'Creating…' : challenge ? 'Create fresh DNS proof' : 'Create DNS proof'}</button>
             {challenge && <div className="border-l-2 border-cyber-blue pl-3 space-y-2 break-all text-text-primary">

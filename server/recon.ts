@@ -1,6 +1,6 @@
 // GhostWires Mk.IV — deterministic OSINT pipeline orchestrator
 import type { ReconReport, CrawlResult, CrawlPage } from '../types';
-import { normalizeTarget, safeFetch, registrableDomain, politeDelay, TargetError } from './net';
+import { normalizeTarget, safeFetch, politeDelay, TargetError } from './net';
 import { dnsIntel } from './dnsIntel';
 import { tlsIntel } from './tlsIntel';
 import { auditHeaders } from './headersAudit';
@@ -29,15 +29,16 @@ export async function runRecon(input: string, opts: ReconOptions = {}): Promise<
     const notes: string[] = [];
 
     // Robots first, so we can honour it for the primary page too.
-    const policy = { signal: opts.signal, ...(mode === 'owner' ? { sameOrigin: url.origin } : {}) };
+    const policy = { signal: opts.signal, sameOrigin: url.origin };
     const robots = await robotsIntel(url.origin, policy);
     if (!robotsAllows(robots, url.pathname)) {
         notes.push(`robots.txt disallows ${url.pathname} for generic crawlers — fetched once for passive analysis only; deep crawl will skip it.`);
     }
 
-    const page = await safeFetch(url, { timeoutMs: 20000, signal: opts.signal, ...(mode === 'owner' ? { sameOrigin: url.origin } : {}) });
+    const page = await safeFetch(url, { timeoutMs: 20000, signal: opts.signal, sameOrigin: url.origin });
     const final = new URL(page.url);
-    const apex = registrableDomain(final.hostname);
+    const apex = final.hostname;
+    notes.push('DNS and certificate transparency use the exact assessed hostname. Parent-domain policy and organisational ownership are not inferred.');
     const contentType = page.headers.get('content-type') || '';
     const html = /html|xml|text/i.test(contentType) || !contentType ? page.text : '';
     if (!html) notes.push(`Target returned non-HTML content (${contentType}); HTML modules skipped.`);
@@ -78,7 +79,7 @@ export async function runRecon(input: string, opts: ReconOptions = {}): Promise<
         generatedAt: new Date().toISOString(),
         durationMs: Date.now() - started,
         target: {
-            input, url: url.href, finalUrl: final.href, hostname: final.hostname, registrableDomain: apex,
+            input, url: url.href, finalUrl: final.href, hostname: final.hostname, registrableDomain: apex, domainScope: 'exact-host', contentInspection: !html || !/html/i.test(contentType) ? 'not-assessed' : page.truncated || page.status < 200 || page.status >= 300 ? 'partial' : 'complete',
             status: page.status, contentType, bytes: page.body.length, responseTimeMs: page.timeMs,
             redirectChain: page.redirectChain, resolvedIPs: page.resolvedIPs,
         },
@@ -98,9 +99,12 @@ export async function runRecon(input: string, opts: ReconOptions = {}): Promise<
 
 /** Polite breadth-first crawl of same-host pages. Honours robots.txt + crawl-delay. */
 export async function runCrawl(input: string, maxPages = 12, maxDepth = 2): Promise<CrawlResult> {
+    if(!Number.isInteger(maxPages)||maxPages<1||maxPages>25||!Number.isInteger(maxDepth)||maxDepth<0||maxDepth>3)throw new TargetError('Invalid crawl limits: use 1–25 pages and depth 0–3.');
     const start = normalizeTarget(input);
-    const robots = await robotsIntel(start.origin);
-    const gap = Math.min(Math.max((robots.crawlDelay || 0) * 1000, 750), 5000);
+    const robots = await robotsIntel(start.origin,{sameOrigin:start.origin});
+    if(robots.error)throw new TargetError('Crawl blocked: robots policy unavailable.',403);
+    if(robots.crawlDelay && robots.crawlDelay>5)throw new TargetError('Crawl blocked: declared robots delay exceeds five-second budget.',403);
+    const gap = Math.max((robots.crawlDelay || 0) * 1000, 750);
     const limit = Math.min(Math.max(maxPages, 1), 25);
     const queue: { url: string; depth: number; from?: string }[] = [{ url: start.href, depth: 0 }];
     const visited = new Set<string>();
@@ -118,11 +122,11 @@ export async function runCrawl(input: string, maxPages = 12, maxDepth = 2): Prom
         if (from) edges.push([from, url]);
         await politeDelay(u.host, gap);
         try {
-            const res = await safeFetch(u, { timeoutMs: 12000, maxBytes: 2 * 1024 * 1024 });
+            const res = await safeFetch(u, { timeoutMs: 12000, maxBytes: 2 * 1024 * 1024, sameOrigin: start.origin });
             const final = new URL(res.url);
-            if (final.host !== start.host) { pages.push({ url, status: res.status, title: '(redirected off-host)', description: res.url, wordCount: 0, depth, outLinks: 0, emails: [] }); continue; }
+            if (final.origin !== start.origin) { pages.push({ url, status: res.status, title: '(redirected off-host)', description: res.url, wordCount: 0, depth, outLinks: 0, emails: [] }); continue; }
             const parsed = parseHtml(res.text, res.url);
-            const internal = parsed.links.filter(l => l.type === 'internal' && new URL(l.href).host === start.host);
+            const internal = parsed.links.filter(l => l.type === 'internal' && new URL(l.href).origin === start.origin);
             pages.push({
                 url, status: res.status, title: parsed.meta.title || '(untitled)', description: parsed.meta.description,
                 wordCount: parsed.meta.wordCount, depth, outLinks: parsed.links.length, emails: parsed.contacts.emails,

@@ -24,7 +24,7 @@ export const AssessmentPanel: React.FC<{ assessment?: SurfaceAssessment; tech?: 
             ['Observed technologies', tech?.length ?? a.components.length],
             ['Advisory candidates', a.findings.filter(f => f.advisory).length],
             ['Exposure observations', a.findings.filter(f => !f.advisory).length],
-            ['Checks needing evidence', a.coverage.filter(c => c.status !== 'completed').length],
+            ['Checks needing evidence', a.coverage.length ? a.coverage.filter(c => c.status !== 'completed').length : 'Unknown'],
         ].map(([label, count]) => <div key={label} className="rounded-xl border border-cyber-blue/20 bg-hacker-dark-2 p-4"><strong className="block text-2xl text-text-primary mb-2">{count}</strong><span className="text-text-secondary">{label}</span></div>)}</div>
         <details className="rounded-xl border border-cyber-blue/20 p-4" open>
             <summary className="cursor-pointer font-bold text-cyber-blue">Technologies and version intelligence</summary>
@@ -61,7 +61,7 @@ export const AssessmentPanel: React.FC<{ assessment?: SurfaceAssessment; tech?: 
         </article>)}
         {!visible.length && <p className="border border-hacker-green/20 p-4 text-sm text-text-secondary">{a.findings.length ? 'No findings match this filter.' : 'No exposure signatures matched the inspected responses. Review coverage and limitations below.'}</p>}
         <details className="rounded-xl border border-cyber-blue/20 p-4">
-            <summary className="cursor-pointer text-sm text-cyber-blue">Coverage and gaps ({a.coverage.filter(c => c.status === 'completed').length}/{a.coverage.length} completed)</summary>
+            <summary className="cursor-pointer text-sm text-cyber-blue">Coverage and gaps ({a.coverage.length ? a.coverage.filter(c => c.status === 'completed').length + '/' + a.coverage.length + ' completed' : 'unknown — no check records'})</summary>
             <div className="mt-3 space-y-3">{a.coverage.map((c,i) => <div key={c.checkId+'-'+(c.asset||'')+'-'+i} className="text-xs border-t border-hacker-green/10 pt-2"><div className="flex flex-wrap gap-2 items-center"><strong className="text-text-primary">{c.label}</strong><Chip tone={c.status === 'completed' ? 'green' : c.status === 'error' ? 'red' : 'yellow'}>{c.status}</Chip></div><p className="mt-1 text-text-secondary break-all">{c.asset?c.asset+' · ':''}{c.detail}</p></div>)}</div>
         </details>
         <div className="text-xs text-text-secondary border border-hacker-green/20 p-3 space-y-2"><p><strong>Intelligence:</strong> {a.intelligence.source} · {a.intelligence.status}{a.intelligence.retrievedAt ? ` · retrieved ${new Date(a.intelligence.retrievedAt).toLocaleString('en-GB')}` : ''}</p><p>{a.intelligence.detail}</p>{a.limitations.map(l => <p key={l}>{l}</p>)}</div>

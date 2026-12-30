@@ -136,7 +136,7 @@ export function evaluateMailRecords(input: {
     else if (spf && /(?:^|\s)\?all(?:\s|$)/i.test(spf)) findings.push('SPF uses neutral enforcement.');
     else if (spf && /(?:^|\s)~all(?:\s|$)/i.test(spf)) findings.push('SPF uses soft-fail; review authorised senders before changing it.');
     if (dmarcs.length > 1) findings.push('Multiple DMARC records observed; review configuration.');
-    else if (recordStates.dmarc === 'not-observed') findings.push('No DMARC record returned at _dmarc.' + apex + '.');
+    else if (recordStates.dmarc === 'not-observed') findings.push('No DMARC record returned at _dmarc.' + apex + '; inherited parent policy was not assessed.');
     else if (dmarcPolicy === 'none') findings.push('DMARC policy is monitor-only.');
     else if (dmarc && !dmarcPolicy) findings.push('DMARC policy could not be interpreted; review the record.');
     if (recordStates.mx === 'not-observed') findings.push('No explicit MX record returned; this does not prove mail delivery is unavailable.');

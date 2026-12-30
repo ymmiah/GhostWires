@@ -113,3 +113,25 @@ test('scan concurrency is bounded and released after failures', async () => {
     await assert.rejects(withScanSlot('https://one.example/', async () => { throw new Error('fixture'); }), /fixture/);
     assert.equal(await withScanSlot('https://one.example/', async () => 42), 42);
 });
+
+import { runCrawl, runRecon } from '../server/recon';
+test('public primary cross-origin redirect stops before a second destination',async()=>{
+ const d=publicDNS();const wire=transport([{status:404,body:'not found'},{status:302,headers:{location:'https://other.example.invalid/'}}]);
+ try{await assert.rejects(runRecon('https://scope-audit.example.invalid/',{ct:false,wayback:false}),/approved origin/);assert.equal(wire.count(),2);}
+ finally{wire.restore();d.mock.restore();}
+});
+test('crawl refuses unavailable robots and excessive declared crawl delay',async()=>{
+ const d=publicDNS();let wire=transport([{status:403,body:'blocked'}]);
+ try{await assert.rejects(runCrawl('https://crawl-audit-b.example.invalid/'),/robots policy unavailable/);assert.equal(wire.count(),1);}finally{wire.restore();}
+ wire=transport([{status:200,body:'User-agent: *\nCrawl-delay: 10'}]);
+ try{await assert.rejects(runCrawl('https://crawl-audit-c.example.invalid/'),/delay exceeds/);assert.equal(wire.count(),1);}finally{wire.restore();d.mock.restore();}
+});
+test('crawl off-origin redirect is recorded as failed without contacting destination',async()=>{
+ const d=publicDNS();const wire=transport([{status:404,body:'not found'},{status:302,headers:{location:'https://other.example.invalid/'}}]);
+ try{const result=await runCrawl('https://crawl-audit-d.example.invalid/',1);assert.equal(wire.count(),2);assert.match(result.pages[0].error!,/approved origin/);}
+ finally{wire.restore();d.mock.restore();}
+});
+
+test('invalid crawl limits are explicitly rejected before network use',async()=>{
+ for(const [pages,depth] of [[NaN,2],[0,2],[26,2],[2,-1],[2,4],[1.5,2]])await assert.rejects(runCrawl('https://example.invalid/',pages,depth),/Invalid crawl limits/);
+});

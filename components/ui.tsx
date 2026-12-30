@@ -24,12 +24,15 @@ export const Chip: React.FC<{ children: React.ReactNode; tone?: 'green' | 'blue'
 export const sevTone = (s: Severity | string): 'red' | 'yellow' | 'blue' | 'grey' | 'green' =>
     s === 'critical' || s === 'high' ? 'red' : s === 'medium' || s === 'serious' ? 'yellow' : s === 'low' || s === 'moderate' ? 'blue' : 'grey';
 
+export function safeExternalHref(value:string):string|null {
+    try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}
+}
 export const CopyList: React.FC<{ items: string[]; empty?: string; max?: string; link?: boolean }> = ({ items, empty = 'None observed.', max = 'max-h-56', link }) =>
     items.length ? (
         <ul className={`${max} overflow-y-auto pr-1 text-xs space-y-0.5`}>
             {items.map(i => (
                 <li key={i} className="flex items-center justify-between gap-2 border-b border-hacker-green/10 py-0.5">
-                    {link ? <a className="truncate text-hacker-green hover:underline" href={i} target="_blank" rel="noopener noreferrer nofollow">{i}</a> : <span className="truncate text-text-primary" title={i}>{i}</span>}
+                    {link && safeExternalHref(i) ? <a className="truncate text-hacker-green hover:underline" href={safeExternalHref(i)!} target="_blank" rel="noopener noreferrer nofollow">{i}</a> : <span className="truncate text-text-primary" title={i}>{i}</span>}
                     <CopyToClipboard textToCopy={i} />
                 </li>
             ))}

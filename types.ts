@@ -10,7 +10,9 @@ export interface TargetInfo {
     url: string;
     finalUrl: string;
     hostname: string;
-    registrableDomain: string;
+    registrableDomain: string; // compatibility label; exact host when domainScope is set
+    domainScope?: 'exact-host';
+    contentInspection?: 'complete' | 'partial' | 'not-assessed';
     status: number;
     contentType: string;
     bytes: number;
@@ -127,6 +129,7 @@ export interface RobotsIntel {
 
 export interface SitemapIntel {
     found: boolean;
+    status?: 'observed' | 'not-observed' | 'unknown';
     source?: string;
     urlCount: number;
     sample: string[];
@@ -264,7 +267,7 @@ export interface AIAnalysis {
     provider: AIProviderId;
     model: string;
     summary: string;
-    sentiment: number;
+    sentiment: number | null;
     readability: string;
     language: string;
     keyTopics: string[];

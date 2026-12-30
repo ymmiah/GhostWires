@@ -64,3 +64,14 @@ Six connected native workflows in the assessment's Evidence analysis tab:
 6. **Report studio:** standalone escaped HTML print/PDF, full JSON export and comparable baseline results included in HTML. No raw contact data or AI narrative in the printable report.
 
 Exact response coverage now records the response asset and treats blocked/error/non-success status as incomplete. No broad exploit checks were added. New fixture tests cover unknown provenance, same/different asset, failed rechecks, advisory absence, import tampering, DKIM syntax, and failed CT evidence.
+
+
+## Deep core and output audit
+
+The core review traced target input through scope validation, HTTP and DNS, TLS, response detectors, advisory matching, evidence grouping and the report/GUI. Corrected: public target and crawler cross-origin redirects block before connection; automatic sitemap candidates remain exact-origin; unreachable robots or excessive delay blocks crawling; DNS/CT uses exact host rather than an estimated parent domain; strict TLS inspection requires the already validated public IP; basic header validity uses exact recognised syntax and does not claim effective protection; unsupported relevant CPE constraints mark advisory coverage partial; missing coverage is unknown rather than zero; incomplete or non-HTML content does not acquire a confident accessibility score. No new live targets, external data submissions or scope expansion.
+
+The scanner remains bounded observational assessment, not source-code analysis or a complete vulnerability scanner. Advisory matching cannot establish dispatch/runtime use or exploit prerequisites; no detection-accuracy percentage is claimed. The browser suite prints a genuine A4 synthetic fixture PDF via the actual production report and verifies it is a PDF; genuine screenshots and reports are retained as CI artifacts.
+
+Additional privacy checks: AI fact digest excludes raw contacts and page text, uses unavailable states rather than zero counts, and masks common email/credential patterns; optional AI remains advisory only. Automatic image previews and vision requests remain same-origin, links accept HTTP(S) without URL credentials, and truncated/non-raster proxy output is not treated as a valid image. No live AI provider was exercised.
+
+Local deep-review validation: 89 deterministic automated tests, typecheck, production build and compiled-server smoke. Tests use synthetic or mocked inputs; this is not an independent live vulnerability recall/precision study. The preceding six-workflow candidate hosted run 52774591326 passed and its genuine desktop/mobile artifacts were visually inspected. This hardened revision requires its own hosted run and PDF review.

@@ -16,33 +16,48 @@ const compare = (a: string, b: string) => {
 };
 
 /** A matching affected product is a candidate, not proof all environment conditions hold. */
-export function affectedProduct(configurations: unknown, vendor: string, product: string, version: string): boolean {
-    if (!exact(version) || !Array.isArray(configurations)) return false;
-    const visit = (node: any, depth: number): boolean => {
-        if (!node || depth > 12 || node.negate === true) return false;
-        if (Array.isArray(node.cpeMatch)) for (const m of node.cpeMatch) {
-            if (m?.vulnerable !== true || typeof m.criteria !== 'string') continue;
-            const c = m.criteria.split(':');
-            if (c.length !== 13 || c[0] !== 'cpe' || c[1] !== '2.3' || c[2] !== 'a' || c[3] !== vendor || c[4] !== product) continue;
-            if (c[5] !== '*' && c[5] !== version) continue;
-            // A version with update/edition constraints cannot be established from a banner.
-            if (c.slice(6).some((v: string) => v !== '*' && v !== '-')) continue;
-            let bounded = c[5] === version, match = true;
-            for (const [key, sign, inclusive] of [
-                ['versionStartIncluding', 1, true], ['versionStartExcluding', 1, false],
-                ['versionEndIncluding', -1, true], ['versionEndExcluding', -1, false],
-            ] as const) {
-                if (m[key] === undefined) continue;
-                bounded = true;
-                if (!exact(m[key])) { match = false; break; }
-                const d = compare(version, m[key]) * sign;
-                if (d < 0 || (!inclusive && d === 0)) match = false;
+export function affectedProductEvidence(configurations: unknown, vendor: string, product: string, version: string): {match:boolean;incomplete:boolean} {
+    if (!exact(version) || !Array.isArray(configurations) || !configurations.length) return {match:false,incomplete:true};
+    let match=false,incomplete=false;
+    const visit=(node:any,depth:number)=>{
+        if(!node||typeof node!=='object'||depth>12){incomplete=true;return;}
+        if(node.negate===true){incomplete=true;return;}
+        let explored=false;
+        if(Array.isArray(node.cpeMatch)){
+            explored=true;
+            for(const m of node.cpeMatch){
+                if(!m||typeof m.vulnerable!=='boolean'||typeof m.criteria!=='string'){incomplete=true;continue;}
+                if(m.vulnerable!==true)continue;
+                const c=m.criteria.split(':');
+                if(c.length!==13||c[0]!=='cpe'||c[1]!=='2.3'){incomplete=true;continue;}
+                if(c[2]!=='a'||c[3]!==vendor||c[4]!==product)continue;
+                if(c[5]!=='*'&&c[5]!==version){
+                    if(!exact(c[5]))incomplete=true;
+                    continue;
+                }
+                if(c.slice(6).some((v:string)=>v!=='*'&&v!=='-')){incomplete=true;continue;}
+                let bounded=c[5]===version,within=true;
+                for(const [key,sign,inclusive] of [['versionStartIncluding',1,true],['versionStartExcluding',1,false],['versionEndIncluding',-1,true],['versionEndExcluding',-1,false]] as const){
+                    if(m[key]===undefined)continue;
+                    bounded=true;if(!exact(m[key])){within=false;incomplete=true;break;}
+                    const d=compare(version,m[key])*sign;
+                    if(d<0||(!inclusive&&d===0))within=false;
+                }
+                if(!bounded){incomplete=true;continue;}
+                if(within)match=true;
             }
-            if (match && bounded) return true;
+        }else if(node.cpeMatch!==undefined)incomplete=true;
+        for(const name of ['nodes','children']){
+            if(Array.isArray(node[name])){explored=true;for(const child of node[name])visit(child,depth+1);}
+            else if(node[name]!==undefined)incomplete=true;
         }
-        return ['nodes', 'children'].some(k => Array.isArray(node[k]) && node[k].some((n: unknown) => visit(n, depth + 1)));
+        if(!explored)incomplete=true;
     };
-    return configurations.some(n => visit(n, 0));
+    configurations.forEach(n=>visit(n,0));
+    return {match,incomplete};
+}
+export function affectedProduct(configurations:unknown,vendor:string,product:string,version:string):boolean {
+    return affectedProductEvidence(configurations,vendor,product,version).match;
 }
 
 interface Snapshot { at: number; rows: any[]; partial: boolean; }
@@ -106,7 +121,10 @@ export class TechnologyAdvisoryClient {
                 for (const row of snapshot.rows) {
                     const cve = row?.cve;
                     if (!cve || !/^CVE-\d{4}-\d{4,}$/.test(cve.id) || (!Array.isArray(cve.configurations) || !cve.configurations.length)) { incomplete = true; continue; }
-                    if (cve.vulnStatus === 'Rejected' || !affectedProduct(cve.configurations, vendor, product, hit.version)) continue;
+                    if (cve.vulnStatus === 'Rejected') continue;
+                    const evidence = affectedProductEvidence(cve.configurations, vendor, product, hit.version);
+                    incomplete ||= evidence.incomplete;
+                    if (!evidence.match) continue;
                     const metrics = cve.metrics;
                     const metric = metrics?.cvssMetricV31?.[0] || metrics?.cvssMetricV30?.[0];
                     const score = metric?.cvssData?.baseScore;
