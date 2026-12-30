@@ -12,7 +12,8 @@
     "test:smoke": "node tests/production-smoke.mjs",
     "test:browser": "node --import tsx tests/browser-smoke.mjs",
     "workspace:account": "node dist-server/scripts/workspace-account.cjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:benchmark": "node --import tsx tests/benchmark/run.mjs --gate && node --import tsx tests/benchmark/run.mjs --challenge --gate"
   },
   "dependencies": {
     "@google/genai": "^1.8.0",

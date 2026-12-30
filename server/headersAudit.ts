@@ -14,16 +14,45 @@ function cspFrameAncestors(value:string):boolean{
  const parts=value.split(';').map(x=>x.trim()).filter(x=>/^frame-ancestors(?:\s|$)/i.test(x));
  return !value.includes(',')&&parts.length===1&&/^frame-ancestors\s+'(?:none|self)'$/i.test(parts[0]);
 }
+function cspWeak(value: string): string | null {
+ const directives = new Map<string, string[]>();
+ for (const part of value.split(';')) {
+   const [name, ...tokens] = part.trim().split(/\s+/);
+   if (!name) continue;
+   const key = name.toLowerCase();
+   // A comma may separate multiple policies; basic checks must not infer how
+   // those policies intersect. Flag for interpretation rather than strong credit.
+   if (part.includes(',') || directives.has(key)) return 'multiple or duplicate CSP directives need interpretation';
+   directives.set(key, tokens);
+ }
+ const known = new Set(['default-src','script-src','script-src-elem','script-src-attr','style-src','style-src-elem','style-src-attr','img-src','font-src','connect-src','media-src','object-src','frame-src','child-src','worker-src','manifest-src','base-uri','form-action','frame-ancestors','sandbox','upgrade-insecure-requests','block-all-mixed-content','trusted-types','require-trusted-types-for','report-uri','report-to']);
+ if (![...directives.keys()].some(k=>known.has(k))) return 'no recognised CSP directives were established';
+ const defaultSrc = directives.get('default-src') || [];
+ if (defaultSrc.includes('*')) return 'default-src is wildcard';
+ const script = directives.get('script-src') || defaultSrc;
+ const elems = directives.get('script-src-elem') || script;
+ const attrs = directives.get('script-src-attr') || script;
+ const hasNonceOrHash = (tokens: string[]) => tokens.some(t => /^'(?:nonce-|sha(?:256|384|512)-)[A-Za-z0-9+/_=-]+'$/.test(t));
+ const inline = (tokens: string[]) => tokens.includes("'unsafe-inline'") && !hasNonceOrHash(tokens);
+ if (script.includes("'unsafe-eval'") || inline(elems) || inline(attrs)) return 'script policy allows unsafe evaluation or unqualified inline scripts';
+ return null;
+}
+const REFERRER_POLICIES = new Set(['no-referrer','no-referrer-when-downgrade','origin','origin-when-cross-origin','same-origin','strict-origin','strict-origin-when-cross-origin','unsafe-url']);
+function referrerWeak(value: string): string | null {
+ const recognised = value.split(',').map(x=>x.trim().toLowerCase()).filter(x=>REFERRER_POLICIES.has(x));
+ const applied = recognised.at(-1);
+ return !applied ? 'no recognised referrer policy' : applied === 'unsafe-url' ? 'unsafe-url leaks full URLs' : null;
+}
 const CHECKS: Check[] = [
     { header: 'strict-transport-security', weight: 20, missing: 'high', note: 'HSTS forces HTTPS and prevents SSL-stripping.',
       validate: hstsWeak },
     { header: 'content-security-policy', weight: 25, missing: 'high', note: 'CSP mitigates XSS and data injection.',
-      validate: v => /unsafe-inline|unsafe-eval/.test(v) && !/nonce-|strict-dynamic/.test(v) ? "allows 'unsafe-inline'/'unsafe-eval' without nonces" : (/default-src\s+\*/.test(v) ? 'default-src is wildcard' : null) },
+      validate: cspWeak },
     { header: 'x-frame-options', weight: 10, missing: 'medium', note: 'Prevents clickjacking (or use CSP frame-ancestors).', validate: v=> /^(?:DENY|SAMEORIGIN)$/i.test(v.trim())?null:'expected DENY or SAMEORIGIN' },
     { header: 'x-content-type-options', weight: 10, missing: 'medium', note: 'Should be "nosniff" to block MIME sniffing.',
       validate: v => v.trim().toLowerCase()==='nosniff' ? null : 'value is not nosniff' },
     { header: 'referrer-policy', weight: 10, missing: 'low', note: 'Controls how much referrer data leaks to other sites.',
-      validate: v => /unsafe-url/i.test(v) ? 'unsafe-url leaks full URLs' : null },
+      validate: referrerWeak },
     { header: 'permissions-policy', weight: 10, missing: 'low', note: 'Restricts powerful browser features (camera, geolocation…).' },
     { header: 'cross-origin-opener-policy', weight: 5, missing: 'info', note: 'Isolates browsing context from cross-origin windows.' },
     { header: 'cross-origin-resource-policy', weight: 5, missing: 'info', note: 'Limits who can embed this resource.' },

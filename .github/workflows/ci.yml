@@ -20,6 +20,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      - name: Frozen synthetic accuracy benchmark and challenge
+        env:
+          GHOSTWIRES_BENCHMARK_REVISION: ${{ github.sha }}
+        run: npm run test:benchmark
       - run: npm run build
       - run: npm run test:smoke
       - name: Controlled local adversarial acceptance
