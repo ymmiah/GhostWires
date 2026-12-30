@@ -15,7 +15,7 @@ export const AssessmentPanel: React.FC<{ assessment?: SurfaceAssessment; tech?: 
     return <section aria-label="Attack surface findings" className="space-y-4">
         <div className="border border-cyber-blue/40 bg-cyber-blue/5 p-4">
             <div className="flex flex-wrap justify-between items-center gap-3">
-                <div><h3 className="text-lg text-cyber-blue font-bold">What an outsider can observe</h3><p className="text-xs text-text-secondary mt-1 break-all">{a.mode === 'owner' ? 'DNS-verified owner assessment' : 'Public surface review'} · {a.scope}</p></div>
+                <div><h3 className="text-lg text-cyber-blue font-bold">Assessment evidence and coverage</h3><p className="text-xs text-text-secondary mt-1 break-all">{a.mode === 'owner' ? 'DNS-verified owner assessment' : 'Public surface review'} · {a.scope}</p></div>
                 <span className="text-2xl text-text-primary">{a.findings.length} <span className="text-xs">findings</span></span>
             </div>
             <p className="text-xs text-text-secondary mt-3">Exposure and version matches require context. Zero findings does not establish that the site or its databases are secure.</p>
@@ -30,10 +30,10 @@ export const AssessmentPanel: React.FC<{ assessment?: SurfaceAssessment; tech?: 
             <summary className="cursor-pointer font-bold text-cyber-blue">Technologies and version intelligence</summary>
             <div className="mt-4"><TechnologyInventory tech={tech || a.components.map(c => ({ name: c.name, version: c.version, evidence: c.source, confidence: c.confidence, category: 'Observed component' }))} checks={a.technologyAdvisories} /></div>
         </details>
-        <h3 className="text-lg font-bold text-text-primary">Vulnerabilities and exposures</h3>
+        <h3 className="text-lg font-bold text-text-primary">Findings requiring review</h3>
         <div><label htmlFor={`${panelId}-search`} className="block text-xs text-text-secondary mb-2">Search findings, CVEs, versions and evidence</label><input id={`${panelId}-search`} type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="CVE, PHP, database, version or fix…" className="w-full rounded-lg bg-hacker-dark border border-cyber-blue/30 p-3 text-sm text-text-primary" /></div>
         <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor={`${panelId}-kind`} className="text-xs text-text-secondary">Finding type</label><select id={`${panelId}-kind`} value={kind} onChange={e => setKind(e.target.value)} className="bg-hacker-dark border border-cyber-blue/30 p-2 text-xs text-text-primary"><option value="all">All types</option><option value="advisory">Vulnerability advisories</option><option value="exposure">Exposure observations</option></select>
+            <label htmlFor={`${panelId}-kind`} className="text-xs text-text-secondary">Finding type</label><select id={`${panelId}-kind`} value={kind} onChange={e => setKind(e.target.value)} className="bg-hacker-dark border border-cyber-blue/30 p-2 text-xs text-text-primary"><option value="all">All types</option><option value="advisory">Advisory candidates</option><option value="exposure">Exposure observations</option></select>
             <label htmlFor={`${panelId}-severity`} className="text-xs text-text-secondary">Severity</label>
             <select id={`${panelId}-severity`} value={filter} onChange={e => setFilter(e.target.value)} className="bg-hacker-dark border border-hacker-green/40 p-2 text-xs text-text-primary">
                 {['all', 'critical', 'high', 'medium', 'low', 'info'].map(s => <option key={s} value={s}>{s}</option>)}

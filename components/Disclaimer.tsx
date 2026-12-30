@@ -1,8 +1,8 @@
 import React from 'react';
 
 export const Disclaimer: React.FC = () => (
-    <div className="bg-hacker-dark-2 border-2 border-hacker-red/40 p-4 text-sm text-text-secondary">
-        <h4 className="font-bold text-base text-hacker-red uppercase tracking-widest mb-2 text-center">// Rules of Engagement //</h4>
+    <div className="bg-hacker-dark-2 border border-hacker-green/20 rounded-lg p-4 text-sm text-text-secondary">
+        <h4 className="font-bold text-base text-text-primary mb-2">Assessment scope and privacy</h4>
         <ul className="list-disc list-inside space-y-1">
             <li>GhostWires Mk.IV performs <strong className="text-text-primary">passive OSINT on publicly available data only</strong>: DNS, a single TLS handshake, HTTP response headers, public HTML, robots.txt, sitemaps, security.txt, Certificate Transparency logs (crt.sh) and the Wayback Machine.</li>
             <li>Only scan targets you own or are <strong className="text-text-primary">explicitly authorised</strong> to assess. You are responsible for complying with the Computer Misuse Act 1990, GDPR/UK GDPR and the target's terms of service.</li>

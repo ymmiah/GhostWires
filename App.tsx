@@ -6,13 +6,13 @@ import { Disclaimer } from './components/Disclaimer';
 import { ChatInterface } from './components/ChatInterface';
 import { api } from './api';
 import { KeyModal } from './components/KeyModal';
-import { TypingTitle } from './components/TypingTitle';
+import { printableEvidenceReport } from './evidenceReport';
+import { EvidenceTools } from './components/EvidenceTools';
 import { AssessmentControls, type AssessmentOptions } from './components/AssessmentControls';
 import { WorkspacePanel } from './components/WorkspacePanel';
 import { loadKey, wipeKey, subscribe, installWipeOnClose, maskKey, type StoredKey } from './keyVault';
 import type { ReconReport, AIAnalysis, CrawlResult, ChatMessage, ProvidersResponse, AIProviderId } from './types';
 
-const MODULES = ['SSRF guard + target normalisation', 'robots.txt policy', 'HTTP fetch + redirect chain', 'DNS intel (A/AAAA/MX/NS/TXT/SOA/CAA/PTR)', 'SPF / DMARC / SaaS footprint', 'TLS handshake + certificate', 'Security header audit', 'Technology fingerprint', 'Contact harvest (emails/phones/socials/JSON-LD)', 'Accessibility heuristics', 'Sitemap + security.txt', 'Certificate Transparency (crt.sh)', 'Wayback Machine CDX'];
 
 const ts = () => new Date().toLocaleTimeString('en-GB', { hour12: false });
 
@@ -20,7 +20,8 @@ const App: React.FC = () => {
     const [url, setUrl] = useState('https://example.com');
     const [useCT, setUseCT] = useState(true);
     const [useWayback, setUseWayback] = useState(true);
-    const [autoAI, setAutoAI] = useState(true);
+    const [autoAI, setAutoAI] = useState(false);
+    const [screen, setScreen] = useState<'assessment' | 'tools'>('assessment');
     const [report, setReport] = useState<ReconReport | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -70,7 +71,7 @@ const App: React.FC = () => {
         const k = loadKey();
         if (k) pid = k.provider;
         if (!pid || (!k && !providers?.providers.find(p => p.id === pid)?.configured)) {
-            setAiState({ loading: false, error: 'No AI key yet — click 🔑 Add API key (NVIDIA NIM keys are free). Deterministic OSINT is unaffected.' });
+            setAiState({ loading: false, error: 'No AI key yet — click Add API key (NVIDIA NIM keys are free). Deterministic OSINT is unaffected.' });
             return;
         }
         setAiState({ loading: true, error: null });
@@ -97,19 +98,15 @@ const App: React.FC = () => {
         scanController.current = controller;
         setIsLoading(true); setError(null); setReport(null); setAnalysis(null); setCrawl(null); setChat([]); setImageNotes({});
         setAiState({ loading: false, error: null });
-        setLog([`[${ts()}] > GhostWires Mk.IV — passive OSINT pipeline engaged against ${target}`]);
-        let i = 0;
-        const ticker = setInterval(() => { if (generation === scanGeneration.current && i < MODULES.length) push(`> module: ${MODULES[i++]}`); }, 450);
+        setLog([`[${ts()}] Assessment requested. Waiting for the server; individual module progress is not available.`]);
         try {
             const rep = await api.recon(target, useCT, useWayback, assessmentOptions, controller.signal);
-            clearInterval(ticker);
             if (generation !== scanGeneration.current) return;
             setReport(rep);
             setUrl(rep.target.finalUrl);
-            push(`> RECON COMPLETE in ${(rep.durationMs / 1000).toFixed(1)}s — ${rep.tech.length} tech, ${rep.contacts.emails.length} emails, ${rep.ct.subdomains.length} CT subdomains, headers ${rep.headers.grade}.`);
+            push(`Assessment returned in ${(rep.durationMs / 1000).toFixed(1)}s. ${rep.assessment ? rep.assessment.coverage.filter(c => c.status === 'completed').length + ' of ' + rep.assessment.coverage.length + ' documented checks completed.' : 'Coverage unavailable.'}`);
             if (autoAI && (loadKey() || providerId)) runAI(rep);
         } catch (e: any) {
-            clearInterval(ticker);
             if (generation !== scanGeneration.current) return;
             if (e.name === 'AbortError') push('> Assessment cancelled.');
             else { setError(`// ERROR: ${e.message}`); push(`> PROTOCOL FAILED: ${e.message}`); }
@@ -181,29 +178,49 @@ const App: React.FC = () => {
         URL.revokeObjectURL(a.href);
     };
 
-    const handleNewScan = () => { scanGeneration.current++; setReport(null); setAnalysis(null); setCrawl(null); setChat([]); setLog([]); setError(null); setImageNotes({}); setIsLoading(false); setIsCrawling(false); setIsAnalyzingImages(false); setIsChatLoading(false); };
+    const handleDownloadHtml = () => {
+        if (!report) return;
+        const blob = new Blob([printableEvidenceReport(report)], { type: 'text/html;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'ghostwires-evidence-' + new Date().toISOString().slice(0, 10) + '.html';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+    const handleNewScan = () => { scanController.current?.abort(); scanGeneration.current++; setReport(null); setAnalysis(null); setCrawl(null); setChat([]); setLog([]); setError(null); setImageNotes({}); setIsLoading(false); setIsCrawling(false); setIsAnalyzingImages(false); setIsChatLoading(false); };
 
     const toggle = 'flex items-center gap-1 cursor-pointer select-none';
     return (
-        <div className="min-h-screen bg-transparent text-hacker-green font-mono flex flex-col">
+        <div className="min-h-screen bg-transparent text-text-primary flex flex-col">
             <main className="container mx-auto px-4 pt-10 pb-6 flex-grow">
-                <header className="text-center mb-4">
-                    <h1 className="inline-block text-3xl md:text-4xl font-bold text-hacker-green text-shadow-glow-green">
-                        <TypingTitle text="> GhostWires Mk.IV" />
-                    </h1>
-                    <p className="text-xs text-text-secondary mt-1">Passive OSINT reconnaissance · real DNS / TLS / headers / CT / Wayback · AI-grounded debrief</p>
+                <header className="max-w-7xl mx-auto mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-hacker-green/20 pb-5">
+                    <div className="flex items-center gap-3">
+                        <div className="brand-mark" aria-hidden="true">GW</div>
+                        <div><h1 className="text-2xl font-semibold tracking-tight text-text-primary">GhostWires</h1><p className="text-xs text-text-secondary">Evidence-led security assessment</p></div>
+                    </div>
+                    <nav aria-label="Main navigation" className="flex gap-2 flex-wrap">
+                        <button className={screen === 'assessment' ? 'nav-active' : 'nav-item'} aria-current={screen === 'assessment' ? 'page' : undefined} onClick={() => setScreen('assessment')}>Assessment</button>
+                        <button className={screen === 'tools' ? 'nav-active' : 'nav-item'} aria-current={screen === 'tools' ? 'page' : undefined} onClick={() => setScreen('tools')}>Evidence tools</button>
+                    </nav>
+                    <span className="text-xs text-text-secondary border border-hacker-green/20 rounded-md px-3 py-2">Read-only · AI optional</span>
                 </header>
-
-                <div className="max-w-4xl mx-auto">
+                {screen === 'tools' && <EvidenceTools />}
+                <div hidden={screen !== 'assessment'}>
+                    <div className="max-w-6xl mx-auto mb-5">
+                        <p className="text-xs tracking-wider uppercase text-text-secondary font-semibold mb-2">Assessment workspace</p>
+                        <h2 className="text-3xl font-semibold text-text-primary">Inspect an authorised website</h2>
+                        <p className="text-sm text-text-secondary mt-2">Review public evidence, verified-owner checks and advisory candidates. Results never establish that a website is fully secure.</p>
+                    </div>
+                <div className="max-w-6xl mx-auto">
                     <UrlInput url={url} setUrl={setUrl} onExtract={handleExtract} isLoading={isLoading || isCrawling} />
                     {isLoading && <button type="button" onClick={() => scanController.current?.abort()} className="mt-2 text-xs border border-hacker-red/50 px-3 py-2 text-hacker-red">Cancel assessment</button>}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary mt-2 px-1">
                         <label className={toggle}><input type="checkbox" checked={useCT} onChange={e => setUseCT(e.target.checked)} className="accent-[#00ff41]" /> CT logs (crt.sh)</label>
                         <label className={toggle}><input type="checkbox" checked={useWayback} onChange={e => setUseWayback(e.target.checked)} className="accent-[#00ff41]" /> Wayback</label>
                         <label className={toggle}><input type="checkbox" checked={autoAI} onChange={e => setAutoAI(e.target.checked)} className="accent-[#00ff41]" /> Auto AI analysis</label>
-                        <span className="ml-auto flex items-center gap-2">
+                        <span className="ml-auto flex flex-wrap items-center gap-2">
                             {byokKey ? (<>
-                                <span className="text-hacker-green" title="Your key lives only in this tab and is wiped when you close it">🔒 {provider?.label} key {maskKey(byokKey.key)} · tab-only</span>
+                                <span className="text-hacker-green" title="Your key lives only in this tab and is wiped when you close it">{provider?.label} key {maskKey(byokKey.key)} · tab-only</span>
                                 <button onClick={() => setKeyModal(true)} className="underline text-cyber-blue">change</button>
                                 <button onClick={forgetKey} className="px-2 py-0.5 border border-hacker-red/60 text-hacker-red hover:bg-hacker-red/10">Forget key</button>
                             </>) : (<>
@@ -212,7 +229,7 @@ const App: React.FC = () => {
                                         {providers.providers.filter(p => p.configured).map(p => <option key={p.id} value={p.id}>{p.label} (server){p.vision ? ' · vision' : ''}</option>)}
                                     </select>
                                 )}
-                                <button onClick={() => setKeyModal(true)} className="px-2 py-0.5 border border-cyber-blue text-cyber-blue bg-cyber-blue/10 font-bold hover:shadow-glow-blue">🔑 Add API key</button>
+                                <button onClick={() => setKeyModal(true)} className="px-2 py-0.5 border border-cyber-blue text-cyber-blue bg-cyber-blue/10 font-bold hover:shadow-glow-blue">Add API key</button>
                             </>)}
                         </span>
                     </div>
@@ -224,20 +241,20 @@ const App: React.FC = () => {
 
                     {error && (
                         <div className="mt-3 border border-hacker-red/50 bg-hacker-red/10 text-hacker-red px-4 py-3 whitespace-pre-wrap" role="alert">
-                            <p className="font-bold">SYSTEM ALERT</p><p className="text-sm">{error}</p>
+                            <p className="font-bold">Assessment error</p><p className="text-sm">{error}</p>
                         </div>
                     )}
                 </div>
 
                 <div className="mt-5 max-w-6xl mx-auto space-y-4">
-                    {log.length > 0 && <TerminalLog messages={log} active={isLoading || isCrawling || aiState.loading} />}
+                    {log.length > 0 && <details className="border border-hacker-green/20 rounded-lg p-3" open={isLoading}><summary className="cursor-pointer text-sm font-semibold">Activity log</summary><div className="mt-2"><TerminalLog messages={log} active={isLoading || isCrawling || aiState.loading} /></div></details>}
                     {report && (
                         <div className="animate-fade-in space-y-4">
                             <ResultsDisplay
                                 report={report} analysis={analysis} aiState={aiState} onRunAI={() => runAI(report)} provider={provider}
                                 crawl={crawl} isCrawling={isCrawling} onCrawl={handleCrawl}
                                 imageNotes={imageNotes} isAnalyzingImages={isAnalyzingImages} onAnalyzeImages={handleImages}
-                                onDownloadReport={handleDownload} onNewScan={handleNewScan}
+                                onDownloadReport={handleDownload} onDownloadHtml={handleDownloadHtml} onNewScan={handleNewScan}
                             />
                             <ChatInterface messages={chat} onSendMessage={handleSend} isLoading={isChatLoading} result={report}
                                 providerLabel={provider ? `${provider.label} · ${provider.model}` : undefined}
@@ -246,6 +263,7 @@ const App: React.FC = () => {
                     )}
                     <Disclaimer />
                 </div>
+                </div>
             </main>
             <KeyModal open={keyModal} onClose={() => setKeyModal(false)} onSaved={(pid, model, vision, verified) => {
                 setProviderId(pid); setByokInfo({ model, vision }); setAnalysis(null);
@@ -253,7 +271,7 @@ const App: React.FC = () => {
                 setAiState({ loading: false, error: null });
             }} />
             <footer className="w-full text-center py-3 border-t border-hacker-green/30 bg-hacker-dark text-xs text-text-secondary">
-                <p>GhostWires Mk.IV // Passive OSINT Reconnaissance Protocol — authorised targets only</p>
+                <p>GhostWires · Authorised security assessment</p>
                 <p className="mt-1">v4.3.0 · Open source under MIT for this release. Future releases may use different terms. <a className="text-cyber-blue underline" href="https://github.com/ymmiah/GhostWires/blob/main/LICENSING.md" target="_blank" rel="noopener noreferrer">Release licensing policy</a></p>
                 <p className="mt-0.5">Built by Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons)</p>
             </footer>

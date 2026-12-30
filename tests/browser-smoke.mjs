@@ -29,7 +29,32 @@ try {
     browser = await chromium.launch({ ...(process.env.GHOSTWIRES_CHROMIUM_PATH ? { executablePath: process.env.GHOSTWIRES_CHROMIUM_PATH } : {}), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     page = await context.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(base); await page.getByLabel('Auto AI analysis').uncheck();
+    await page.goto(base);
+    assert.equal(await page.getByLabel('Auto AI analysis').isChecked(), false, 'AI must be opt-in');
+    if (process.env.GHOSTWIRES_QA_OUTPUT) {
+        mkdirSync(process.env.GHOSTWIRES_QA_OUTPUT, { recursive: true });
+        await page.screenshot({ path: path.join(process.env.GHOSTWIRES_QA_OUTPUT, '01-assessment-desktop.png'), fullPage: true });
+    }
+    const networkRequests = [];
+    const capture = request => networkRequests.push(request.url());
+    page.on('request', capture);
+    await page.getByRole('button', {name:'Evidence tools', exact:true}).click();
+    await page.getByLabel('Hash text').fill('abc');
+    await page.getByRole('button', {name:'Calculate digest'}).click();
+    const digest = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+    await page.getByLabel('Calculated digest').filter({hasText:digest}).waitFor();
+    await page.getByLabel('Expected digest').fill(digest);
+    await page.getByText('Digest matches.', {exact:true}).waitFor();
+    await page.getByLabel('Expected digest').fill('bad');
+    await page.getByText('Expected digest has the wrong length or format.', {exact:true}).waitFor();
+    await page.getByLabel('Expected digest').fill(digest);
+    if (process.env.GHOSTWIRES_QA_OUTPUT) {
+        await page.screenshot({ path: path.join(process.env.GHOSTWIRES_QA_OUTPUT, '02-hash-desktop.png'), fullPage: true });
+    }
+    // The local hash operation must not send an API or file request.
+    assert.deepEqual(networkRequests.filter(url => !url.endsWith('/api/providers') && !url.endsWith('/api/workspace/session')), []);
+    page.off('request', capture);
+    await page.getByRole('button', {name:'Assessment', exact:true}).click();
     const workspace = page.locator('details').filter({ has: page.locator(':scope > summary').filter({ hasText: /^Workspace/ }) }).first();
     await workspace.locator(':scope > summary').click();
     const signIn = async email => {
@@ -55,10 +80,25 @@ try {
         meta: { title: 'Fixture website', description: '', keywords: [], lang: 'en', canonical: '', generator: '', robotsMeta: '', og: {}, twitter: {}, headings: { h1: [], h2: [] }, wordCount: 0, textSample: '', jsonLdTypes: [] },
         links: [], images: [], subfolders: [], forms: [], accessibility: { score: 100, issues: [] }, robots: { found: false, disallow: [], allow: [], sitemaps: [] }, sitemap: { found: false, urlCount: 0, sample: [], nestedSitemaps: [] }, securityTxt: { found: false, contact: [], policy: [] }, ct: { enabled: false, subdomains: [], certCount: 0 }, wayback: { enabled: false, available: false }, notes: [], assessment: a, workspaceReceipt: store.receipt(a, principal),
     };
-    await page.route('**/api/recon', route => route.fulfill({ json: report }));
+    await page.route('**/api/recon', async route => {
+        // Delay fixture so the real pending state can be observed without fake progress.
+        await new Promise(r => setTimeout(r, 1100));
+        await route.fulfill({ json: report });
+    });
     await page.getByRole('button', { name: 'Run assessment' }).click();
+    await page.getByText('Waiting for the server; individual module progress is not available.', {exact:false}).waitFor();
+    assert.equal(await page.getByText('> module:', {exact:false}).count(), 0);
     await page.getByRole('tab', { name: 'Findings', exact: true }).waitFor();
     await page.getByRole('tab', { name: 'Findings', exact: true }).click();
+    if (process.env.GHOSTWIRES_QA_OUTPUT) {
+        await page.screenshot({ path: path.join(process.env.GHOSTWIRES_QA_OUTPUT, '03-findings-fixture.png'), fullPage: true });
+    }
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', {name:'Print-ready HTML', exact:true}).click();
+    const download = await downloadPromise;
+    assert.match(download.suggestedFilename(), /^ghostwires-evidence-.*\.html$/);
+    if (process.env.GHOSTWIRES_QA_OUTPUT) await download.saveAs(path.join(process.env.GHOSTWIRES_QA_OUTPUT, '04-print-ready-fixture.html'));
+
     await page.getByText('listed — known exploitation elsewhere', { exact: false }).waitFor();
     await page.getByLabel('Related surface').selectOption('fixture-group');
     const inventory = page.getByRole('region', { name: 'Technology inventory', exact: true });

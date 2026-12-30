@@ -77,15 +77,17 @@ export async function sitemapIntel(origin: string, robots: RobotsIntel, policy: 
 }
 
 export async function securityTxtIntel(origin: string, policy: Pick<SafeFetchOptions, 'sameOrigin' | 'signal'> = {}): Promise<SecurityTxt> {
+    let incomplete = false;
     for (const path of ['/.well-known/security.txt', '/security.txt']) {
         try {
             const res = await safeFetch(origin + path, { timeoutMs: 8000, maxBytes: 64 * 1024, accept: 'text/plain', ...policy });
+            if (res.truncated || (res.status !== 200 && ![404, 410].includes(res.status))) { incomplete = true; continue; }
             if (res.status !== 200 || !/contact\s*:/i.test(res.text) || /<html/i.test(res.text.slice(0, 300))) continue;
             const field = (f: string) => [...res.text.matchAll(new RegExp(`^${f}\\s*:\\s*(.+)$`, 'gim'))].map(m => m[1].trim());
-            return { found: true, url: origin + path, contact: field('Contact'), policy: field('Policy'), expires: field('Expires')[0] };
-        } catch { /* next */ }
+            return { found: true, status: 'observed', url: origin + path, contact: field('Contact'), policy: field('Policy'), expires: field('Expires')[0] };
+        } catch { incomplete = true; }
     }
-    return { found: false, contact: [], policy: [] };
+    return { found: false, status: incomplete ? 'unknown' : 'not-observed', contact: [], policy: [] };
 }
 
 let lastCrtSh = 0;
@@ -102,7 +104,7 @@ export async function ctIntel(apex: string, enabled: boolean): Promise<CTIntel> 
             const subs = new Set<string>();
             rows.forEach(r => r.name_value.split('\n').forEach(n => {
                 const h = n.trim().toLowerCase().replace(/^\*\./, '');
-                if (h.endsWith(apex) && /^[a-z0-9.-]+$/.test(h)) subs.add(h);
+                if ((h === apex || h.endsWith('.' + apex)) && /^[a-z0-9.-]+$/.test(h)) subs.add(h);
             }));
             return { enabled: true, subdomains: [...subs].sort().slice(0, 500), certCount: rows.length };
         } catch (e: any) {
@@ -128,6 +130,7 @@ export async function waybackIntel(host: string, enabled: boolean): Promise<Wayb
             return {
                 enabled: true,
                 available: !!closest?.available,
+                ...( [avail, first, count].some(r => r.status === 'rejected') ? { error: 'Archive lookup incomplete; missing results are unknown.' } : {}),
                 closestUrl: closest?.url,
                 closestTimestamp: fmt(closest?.timestamp),
                 firstSeen: fmt(ts),

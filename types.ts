@@ -34,6 +34,7 @@ export interface DNSIntel {
         dmarc: string | null;
         dmarcPolicy: string | null;
         findings: string[];
+        recordStates?: Record<'spf' | 'dmarc' | 'mx' | 'caa', 'observed' | 'not-observed' | 'unknown'>;
     };
     errors: string[];
     resolver: 'system' | 'doh';
@@ -132,7 +133,7 @@ export interface SitemapIntel {
     nestedSitemaps: string[];
 }
 
-export interface SecurityTxt { found: boolean; url?: string; contact: string[]; policy: string[]; expires?: string; }
+export interface SecurityTxt { found: boolean; status?: 'observed' | 'not-observed' | 'unknown'; url?: string; contact: string[]; policy: string[]; expires?: string; }
 
 export interface CTIntel { enabled: boolean; subdomains: string[]; certCount: number; error?: string; }
 
