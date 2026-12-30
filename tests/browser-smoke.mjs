@@ -51,6 +51,37 @@ try {
     if (process.env.GHOSTWIRES_QA_OUTPUT) {
         await page.screenshot({ path: path.join(process.env.GHOSTWIRES_QA_OUTPUT, '02-hash-desktop.png'), fullPage: true });
     }
+    await page.getByRole('button', {name:'Indicator inspector',exact:true}).click();
+    await page.getByLabel('Indicator', {exact:true}).fill('https://example.invalid/private?token=fixture');
+    await page.getByRole('button',{name:'Inspect format'}).click();
+    await page.getByRole('status').filter({hasText:'Web URL'}).waitFor();
+    await page.getByText('https://example.invalid',{exact:true}).waitFor();
+    await page.getByLabel('Indicator',{exact:true}).fill('https://user:pass@example.invalid');
+    await page.getByRole('button',{name:'Inspect format'}).click();
+    await page.getByText('Credential-bearing URLs are not accepted.',{exact:true}).waitFor();
+    await page.getByLabel('Indicator',{exact:true}).fill('192.0.2.1');
+    await page.getByRole('button',{name:'Inspect format'}).click();
+    if(process.env.GHOSTWIRES_QA_OUTPUT)await page.screenshot({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'05-indicator-fixture.png'),fullPage:true});
+    await page.getByRole('button',{name:'Evidence register',exact:true}).click();
+    await page.getByLabel('Evidence source',{exact:true}).fill('Authorised fixture A');
+    await page.getByLabel('Observation time',{exact:true}).fill('2026-12-30T14:00');
+    await page.getByLabel('Evidence summary',{exact:true}).fill('Synthetic configuration observation.');
+    await page.getByRole('button',{name:'Add observation'}).click();
+    await page.getByText('1 recorded observations',{exact:true}).waitFor();
+    await page.getByLabel('Review observation 1',{exact:true}).selectOption('confirmed observation');
+    const registerDownloadPromise=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Export checked bundle'}).click();
+    const registerDownload=await registerDownloadPromise;
+    const registerPath=path.join(directory,'evidence-register.json');
+    await registerDownload.saveAs(registerPath);
+    if(process.env.GHOSTWIRES_QA_OUTPUT)await page.screenshot({path:path.join(process.env.GHOSTWIRES_QA_OUTPUT,'06-register-fixture.png'),fullPage:true});
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Clear register'}).click();
+    await page.getByText('0 recorded observations',{exact:true}).waitFor();
+    await page.getByLabel('Import evidence bundle').setInputFiles(registerPath);
+    await page.getByText('Digest matches. Imported observations require a fresh review.',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Review observation 1').inputValue(),'unreviewed');
+    await page.getByRole('button',{name:'Hash laboratory',exact:true}).click();
     // The local hash operation must not send an API or file request.
     assert.deepEqual(networkRequests.filter(url => !url.endsWith('/api/providers') && !url.endsWith('/api/workspace/session')), []);
     page.off('request', capture);
