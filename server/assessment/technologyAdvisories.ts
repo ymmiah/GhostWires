@@ -21,7 +21,12 @@ export function affectedProductEvidence(configurations: unknown, vendor: string,
     let match=false,incomplete=false;
     const visit=(node:any,depth:number)=>{
         if(!node||typeof node!=='object'||depth>12){incomplete=true;return;}
-        if(node.negate===true){incomplete=true;return;}
+        if(node.negate===true || (node.operator!==undefined && node.operator!=='AND' && node.operator!=='OR')){incomplete=true;return;}
+        // NVD AND nodes can require an additional OS, hardware, product, or
+        // configuration condition. A public version banner cannot establish
+        // that conjunction. Do not flatten it into independent OR matches.
+        const operandCount = ['cpeMatch','nodes','children'].reduce((n,key)=>n+(Array.isArray(node[key])?node[key].length:0),0);
+        if(node.operator==='AND' && operandCount>1){incomplete=true;return;}
         let explored=false;
         if(Array.isArray(node.cpeMatch)){
             explored=true;

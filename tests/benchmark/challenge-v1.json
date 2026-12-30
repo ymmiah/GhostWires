@@ -1,0 +1,506 @@
+{
+  "schema": "ghostwires-benchmark/v1",
+  "asOf": "2026-12-30T12:00:00.000Z",
+  "labelMethod": "Additional manually authored synthetic challenge, frozen after first remediation and before challenge execution; not independently labelled.",
+  "cases": [
+    {
+      "id": "v01-product-login-extended",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "admin-phpmyadmin"
+        ],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/db/",
+        "status": 200,
+        "headers": {
+          "content-type": "text/html"
+        },
+        "body": "<title>Local database / phpMyAdmin</title><form><input name=\"pma_username\"><input name=\"pma_password\" type=\"password\"></form>",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v02-adminer-login-extended",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "admin-adminer"
+        ],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/dbadmin/",
+        "status": 200,
+        "headers": {
+          "content-type": "text/html"
+        },
+        "body": "<title>Adminer - Login</title><form><input name=\"auth[username]\"><input name=\"auth[password]\" type=\"password\"></form>",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v03-product-docs-with-search",
+      "group": "response",
+      "expected": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/docs/",
+        "status": 200,
+        "headers": {
+          "content-type": "text/html"
+        },
+        "body": "<title>phpMyAdmin</title><article>Documentation</article><form><input type=\"search\"></form>",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v04-adminer-ui",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "admin-adminer"
+        ],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/adminer.php",
+        "status": 200,
+        "headers": {
+          "content-type": "text/html"
+        },
+        "body": "<title>Adminer 4.8.1</title><form><input name=\"auth[username]\" type=\"text\"></form>",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v05-raw-env-leading-tabs",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "environment-file"
+        ],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/.env",
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "  APP_KEY=FAKE_FIXTURE_VALUE\n\tDB_DATABASE=test\n",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v06-env-doc-markup",
+      "group": "response",
+      "expected": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/docs",
+        "status": 200,
+        "headers": {
+          "content-type": "text/html"
+        },
+        "body": "<section><pre>\nAPP_KEY=EXAMPLE_ONLY\nDB_PASSWORD=EXAMPLE_ONLY\n</pre></section>",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v07-php-plain-source",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "php-source"
+        ],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/settings.php",
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "body": "\n<?php\ndefine(\"DB_PASSWORD\", \"FAKE_FIXTURE_VALUE\");\n",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v08-real-php-info",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "phpinfo"
+        ],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/health/info",
+        "status": 200,
+        "headers": {
+          "content-type": "text/html"
+        },
+        "body": "<title>PHP 8.4.2 - phpinfo()</title><h1>PHP Version 8.4.2</h1><table><tr><td>Server API</td><td>CGI</td></tr></table>",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v09-db-error-in-auth-page",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "database-error-mysql"
+        ],
+        "coverage": "partial"
+      },
+      "page": {
+        "url": "https://fixture.invalid/",
+        "status": 401,
+        "headers": {
+          "content-type": "text/html"
+        },
+        "body": "<p>SQLSTATE[HY000] [2002] Cannot connect</p>",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v10-directory-documentation",
+      "group": "response",
+      "expected": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "page": {
+        "url": "https://fixture.invalid/docs",
+        "status": 200,
+        "headers": {
+          "content-type": "text/html"
+        },
+        "body": "<article><h1>Index of / example</h1><p>Parent Directory</p></article>",
+        "truncated": false
+      }
+    },
+    {
+      "id": "v11-csp-script-elem",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "header": "content-security-policy",
+      "headers": {
+        "content-security-policy": "default-src 'self'; script-src-elem 'unsafe-inline'"
+      },
+      "https": true
+    },
+    {
+      "id": "v12-csp-nonce",
+      "group": "headers",
+      "expected": {
+        "state": "present"
+      },
+      "header": "content-security-policy",
+      "headers": {
+        "content-security-policy": "script-src 'nonce-AbCd123=' 'unsafe-inline'"
+      },
+      "https": true
+    },
+    {
+      "id": "v13-csp-eval-nonce",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "header": "content-security-policy",
+      "headers": {
+        "content-security-policy": "script-src 'nonce-AbCd123=' 'unsafe-eval'"
+      },
+      "https": true
+    },
+    {
+      "id": "v14-csp-strict-dynamic-no-nonce",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "header": "content-security-policy",
+      "headers": {
+        "content-security-policy": "script-src 'strict-dynamic' 'unsafe-inline'"
+      },
+      "https": true
+    },
+    {
+      "id": "v15-csp-unknown-only",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "header": "content-security-policy",
+      "headers": {
+        "content-security-policy": "not-a-real-directive nonsense"
+      },
+      "https": true
+    },
+    {
+      "id": "v16-csp-script-src-attr",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "header": "content-security-policy",
+      "headers": {
+        "content-security-policy": "script-src 'self'; script-src-attr 'unsafe-inline'"
+      },
+      "https": true
+    },
+    {
+      "id": "v17-referrer-fallback",
+      "group": "headers",
+      "expected": {
+        "state": "present"
+      },
+      "header": "referrer-policy",
+      "headers": {
+        "referrer-policy": "unsafe-url, strict-origin"
+      },
+      "https": true
+    },
+    {
+      "id": "v18-referrer-last",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "header": "referrer-policy",
+      "headers": {
+        "referrer-policy": "strict-origin, unsafe-url"
+      },
+      "https": true
+    },
+    {
+      "id": "v19-cpe-platform-and",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "configuration": [
+        {
+          "nodes": [
+            {
+              "operator": "AND",
+              "cpeMatch": [
+                {
+                  "vulnerable": true,
+                  "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+                  "versionEndExcluding": "8.4.3"
+                },
+                {
+                  "vulnerable": false,
+                  "criteria": "cpe:2.3:o:fixture:os:1.0:*:*:*:*:*:*:*"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "vendor": "php",
+      "product": "php",
+      "version": "8.4.2"
+    },
+    {
+      "id": "v20-cpe-nested-and",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "configuration": [
+        {
+          "operator": "AND",
+          "nodes": [
+            {
+              "cpeMatch": [
+                {
+                  "vulnerable": true,
+                  "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+                  "versionEndExcluding": "8.4.3"
+                }
+              ]
+            },
+            {
+              "cpeMatch": [
+                {
+                  "vulnerable": false,
+                  "criteria": "cpe:2.3:o:fixture:os:1.0:*:*:*:*:*:*:*"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "vendor": "php",
+      "product": "php",
+      "version": "8.4.2"
+    },
+    {
+      "id": "v21-cpe-or",
+      "group": "cpe",
+      "expected": {
+        "match": true,
+        "incomplete": false
+      },
+      "configuration": [
+        {
+          "nodes": [
+            {
+              "operator": "OR",
+              "cpeMatch": [
+                {
+                  "vulnerable": true,
+                  "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+                  "versionEndExcluding": "8.4.3"
+                },
+                {
+                  "vulnerable": false,
+                  "criteria": "cpe:2.3:o:fixture:os:1.0:*:*:*:*:*:*:*"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "vendor": "php",
+      "product": "php",
+      "version": "8.4.2"
+    },
+    {
+      "id": "v22-cpe-and-or",
+      "group": "cpe",
+      "expected": {
+        "match": true,
+        "incomplete": true
+      },
+      "configuration": [
+        {
+          "nodes": [
+            {
+              "operator": "AND",
+              "cpeMatch": [
+                {
+                  "vulnerable": true,
+                  "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+                  "versionEndExcluding": "8.4.3"
+                },
+                {
+                  "vulnerable": false,
+                  "criteria": "cpe:2.3:o:fixture:os:1.0:*:*:*:*:*:*:*"
+                }
+              ]
+            },
+            {
+              "operator": "OR",
+              "cpeMatch": [
+                {
+                  "vulnerable": true,
+                  "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+                  "versionEndExcluding": "8.4.3"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "vendor": "php",
+      "product": "php",
+      "version": "8.4.2"
+    },
+    {
+      "id": "v23-cpe-negation",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "configuration": [
+        {
+          "nodes": [
+            {
+              "negate": true,
+              "cpeMatch": [
+                {
+                  "vulnerable": true,
+                  "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+                  "versionEndExcluding": "8.4.3"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "vendor": "php",
+      "product": "php",
+      "version": "8.4.2"
+    },
+    {
+      "id": "v24-cpe-unknown-operator",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "configuration": [
+        {
+          "nodes": [
+            {
+              "operator": "XOR",
+              "cpeMatch": [
+                {
+                  "vulnerable": true,
+                  "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+                  "versionEndExcluding": "8.4.3"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "vendor": "php",
+      "product": "php",
+      "version": "8.4.2"
+    },
+    {
+      "id": "v25-cpe-unknown-bound",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "configuration": [
+        {
+          "nodes": [
+            {
+              "cpeMatch": [
+                {
+                  "vulnerable": true,
+                  "criteria": "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*",
+                  "versionEndExcluding": "8.4.3",
+                  "versionStartIncluding": "unknown"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "vendor": "php",
+      "product": "php",
+      "version": "8.4.2"
+    }
+  ]
+}

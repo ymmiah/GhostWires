@@ -1,0 +1,529 @@
+{
+  "schema": "ghostwires-benchmark-results/v1",
+  "corpusSha256": "d942765f99003670e60fad0f6f32ee78823c91b68b1225a689ec3652d02e6366",
+  "asOf": "2026-12-30T12:00:00.000Z",
+  "sourceRevision": "working-tree",
+  "scope": "Additional manually authored synthetic challenge, frozen after first remediation and before challenge execution; not independently labelled.",
+  "outboundFetchAttempts": 0,
+  "overall": {
+    "cases": 25,
+    "passed": 18,
+    "truePositive": 12,
+    "falsePositive": 3,
+    "falseNegative": 3,
+    "precision": 0.8,
+    "recall": 0.8,
+    "negativeCases": 10,
+    "negativeCasesWithFalseAlarms": 3,
+    "coverageMismatches": 4
+  },
+  "byGroup": {
+    "response": {
+      "cases": 10,
+      "passed": 8,
+      "truePositive": 5,
+      "falsePositive": 0,
+      "falseNegative": 2,
+      "precision": 1,
+      "recall": 0.7142857142857143,
+      "negativeCases": 3,
+      "negativeCasesWithFalseAlarms": 0,
+      "coverageMismatches": 0
+    },
+    "headers": {
+      "cases": 8,
+      "passed": 7,
+      "truePositive": 5,
+      "falsePositive": 0,
+      "falseNegative": 1,
+      "precision": 1,
+      "recall": 0.8333333333333334,
+      "negativeCases": 2,
+      "negativeCasesWithFalseAlarms": 0,
+      "coverageMismatches": 0
+    },
+    "cpe": {
+      "cases": 7,
+      "passed": 3,
+      "truePositive": 2,
+      "falsePositive": 3,
+      "falseNegative": 0,
+      "precision": 0.4,
+      "recall": 1,
+      "negativeCases": 5,
+      "negativeCasesWithFalseAlarms": 3,
+      "coverageMismatches": 4
+    }
+  },
+  "rows": [
+    {
+      "id": "v01-product-login-extended",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "admin-phpmyadmin"
+        ],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "passed": false,
+      "tp": [],
+      "fp": [],
+      "fn": [
+        "admin-phpmyadmin"
+      ],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v02-adminer-login-extended",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "admin-adminer"
+        ],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "passed": false,
+      "tp": [],
+      "fp": [],
+      "fn": [
+        "admin-adminer"
+      ],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v03-product-docs-with-search",
+      "group": "response",
+      "expected": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "passed": true,
+      "tp": [],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v04-adminer-ui",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "admin-adminer"
+        ],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [
+          "admin-adminer"
+        ],
+        "coverage": "completed"
+      },
+      "passed": true,
+      "tp": [
+        "admin-adminer"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v05-raw-env-leading-tabs",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "environment-file"
+        ],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [
+          "environment-file"
+        ],
+        "coverage": "completed"
+      },
+      "passed": true,
+      "tp": [
+        "environment-file"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v06-env-doc-markup",
+      "group": "response",
+      "expected": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "passed": true,
+      "tp": [],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v07-php-plain-source",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "php-source"
+        ],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [
+          "php-source"
+        ],
+        "coverage": "completed"
+      },
+      "passed": true,
+      "tp": [
+        "php-source"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v08-real-php-info",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "phpinfo"
+        ],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [
+          "phpinfo"
+        ],
+        "coverage": "completed"
+      },
+      "passed": true,
+      "tp": [
+        "phpinfo"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v09-db-error-in-auth-page",
+      "group": "response",
+      "expected": {
+        "findings": [
+          "database-error-mysql"
+        ],
+        "coverage": "partial"
+      },
+      "actual": {
+        "findings": [
+          "database-error-mysql"
+        ],
+        "coverage": "partial"
+      },
+      "passed": true,
+      "tp": [
+        "database-error-mysql"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v10-directory-documentation",
+      "group": "response",
+      "expected": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "actual": {
+        "findings": [],
+        "coverage": "completed"
+      },
+      "passed": true,
+      "tp": [],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v11-csp-script-elem",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "actual": {
+        "state": "weak"
+      },
+      "passed": true,
+      "tp": [
+        "weak"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v12-csp-nonce",
+      "group": "headers",
+      "expected": {
+        "state": "present"
+      },
+      "actual": {
+        "state": "present"
+      },
+      "passed": true,
+      "tp": [],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v13-csp-eval-nonce",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "actual": {
+        "state": "weak"
+      },
+      "passed": true,
+      "tp": [
+        "weak"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v14-csp-strict-dynamic-no-nonce",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "actual": {
+        "state": "weak"
+      },
+      "passed": true,
+      "tp": [
+        "weak"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v15-csp-unknown-only",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "actual": {
+        "state": "present"
+      },
+      "passed": false,
+      "tp": [],
+      "fp": [],
+      "fn": [
+        "weak"
+      ],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v16-csp-script-src-attr",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "actual": {
+        "state": "weak"
+      },
+      "passed": true,
+      "tp": [
+        "weak"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v17-referrer-fallback",
+      "group": "headers",
+      "expected": {
+        "state": "present"
+      },
+      "actual": {
+        "state": "present"
+      },
+      "passed": true,
+      "tp": [],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v18-referrer-last",
+      "group": "headers",
+      "expected": {
+        "state": "weak"
+      },
+      "actual": {
+        "state": "weak"
+      },
+      "passed": true,
+      "tp": [
+        "weak"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v19-cpe-platform-and",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "actual": {
+        "match": true,
+        "incomplete": false
+      },
+      "passed": false,
+      "tp": [],
+      "fp": [
+        "match"
+      ],
+      "fn": [],
+      "coverageCorrect": false
+    },
+    {
+      "id": "v20-cpe-nested-and",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "actual": {
+        "match": true,
+        "incomplete": false
+      },
+      "passed": false,
+      "tp": [],
+      "fp": [
+        "match"
+      ],
+      "fn": [],
+      "coverageCorrect": false
+    },
+    {
+      "id": "v21-cpe-or",
+      "group": "cpe",
+      "expected": {
+        "match": true,
+        "incomplete": false
+      },
+      "actual": {
+        "match": true,
+        "incomplete": false
+      },
+      "passed": true,
+      "tp": [
+        "match"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v22-cpe-and-or",
+      "group": "cpe",
+      "expected": {
+        "match": true,
+        "incomplete": true
+      },
+      "actual": {
+        "match": true,
+        "incomplete": false
+      },
+      "passed": false,
+      "tp": [
+        "match"
+      ],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": false
+    },
+    {
+      "id": "v23-cpe-negation",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "actual": {
+        "match": false,
+        "incomplete": true
+      },
+      "passed": true,
+      "tp": [],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    },
+    {
+      "id": "v24-cpe-unknown-operator",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "actual": {
+        "match": true,
+        "incomplete": false
+      },
+      "passed": false,
+      "tp": [],
+      "fp": [
+        "match"
+      ],
+      "fn": [],
+      "coverageCorrect": false
+    },
+    {
+      "id": "v25-cpe-unknown-bound",
+      "group": "cpe",
+      "expected": {
+        "match": false,
+        "incomplete": true
+      },
+      "actual": {
+        "match": false,
+        "incomplete": true
+      },
+      "passed": true,
+      "tp": [],
+      "fp": [],
+      "fn": [],
+      "coverageCorrect": true
+    }
+  ]
+}
