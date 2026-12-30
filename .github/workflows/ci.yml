@@ -22,6 +22,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:smoke
+      - name: Controlled local adversarial acceptance
+        env:
+          GHOSTWIRES_REDTEAM_OUT: browser-evidence/redteam-results.json
+        run: node --import tsx tests/redteam-local.mjs
       - name: Install pinned test browser
         run: npx --no-install playwright install --with-deps chromium --only-shell
       - name: Browser acceptance (synthetic evidence; no live targets)

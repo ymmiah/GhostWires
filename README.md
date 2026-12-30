@@ -237,7 +237,7 @@ See [`.env.example`](.env.example). Highlights:
 | POST | `/api/ai/analyze` | `{ report, provider? }` | `AIAnalysis` |
 | POST | `/api/ai/vision` | `{ images: string[], pageUrl, provider? }` | descriptions per image |
 | POST | `/api/ai/chat` | `{ report, messages, provider? }` | streamed plain text |
-| GET | `/api/proxy?url=` | – | SSRF-guarded image proxy (non-images returned as inert text) |
+| GET | `/api/proxy?url=` | – | SSRF-guarded raster image preview (non-images rejected) |
 
 All `/api/ai/*` routes accept the BYOK headers `X-GhostWires-API-Key` and `X-GhostWires-Provider`. Rate limits (per IP): recon 10/min, crawl 3/min, AI 20/min, key verify 10/min, proxy 120/min.
 

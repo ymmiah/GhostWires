@@ -9,7 +9,7 @@ import { rateLimit } from './server/rateLimit';
 import { listProviders, redact, byokOnly, getProvider } from './server/ai/providers';
 import { analyzeReport, describeImages, streamDebrief } from './server/ai/intel';
 import { createOwnershipChallenge } from './server/assessment/ownership';
-import { withScanSlot } from './server/assessment/slots';
+import { withScanSlot, withAiSlot } from './server/assessment/slots';
 import { WorkspaceStore } from './server/workspace/store';
 import { workspaceRouter, sessionFromRequest } from './server/workspace/routes';
 
@@ -51,7 +51,6 @@ async function startServer() {
     // Behind Render/Fly/NGINX set TRUST_PROXY=1 so rate limits apply per real client IP.
     app.set('trust proxy', process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY : 'loopback');
     app.disable('x-powered-by');
-    app.use(express.json({ limit: '5mb' }));
     const isProd = process.env.NODE_ENV === 'production' || /server\.cjs$/.test(process.argv[1] || '');
     const secureCookies = process.env.NODE_ENV === 'production';
     if (process.env.GHOSTWIRES_WORKSPACE_DB && !path.isAbsolute(process.env.GHOSTWIRES_WORKSPACE_DB)) throw new Error('GHOSTWIRES_WORKSPACE_DB must be an absolute path on persistent storage.');
@@ -69,6 +68,16 @@ async function startServer() {
             res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         next();
+    });
+
+    // Limit API traffic before parsing potentially large request bodies. Parser
+    // failures never expose raw input, stack traces or server filesystem paths.
+    app.use('/api', rateLimit('API requests', 240, 60_000));
+    app.use('/api', express.json({ limit: '5mb' }));
+    app.use('/api', (err: any, _req: Request, res: Response, _next: express.NextFunction) => {
+        res.setHeader('Cache-Control','no-store');
+        const status=err?.type==='entity.too.large'?413:err?.status===415?415:400;
+        res.status(status).json({error:status===413?'Request body exceeds the supported limit.':status===415?'Unsupported request encoding.':'Invalid JSON request.'});
     });
 
     app.get('/api/health', (_req, res) => {
@@ -119,7 +128,7 @@ async function startServer() {
             const b = byok(req); key = b.key;
             const { report } = req.body || {};
             if (!report?.target) return res.status(400).json({ error: 'Missing recon report.' });
-            res.json(await analyzeReport(report, b.provider, key));
+            res.json(await withAiSlot(()=>analyzeReport(report, b.provider, key)));
         } catch (e) { sendError(res, e, key); } finally { key = null; }
     });
 
@@ -129,7 +138,7 @@ async function startServer() {
             const b = byok(req); key = b.key;
             const { images, pageUrl } = req.body || {};
             if (!Array.isArray(images) || !images.length) return res.status(400).json({ error: 'No images supplied.' });
-            res.json(await describeImages(images.map(String), String(pageUrl || ''), b.provider, key));
+            res.json(await withAiSlot(()=>describeImages(images.map(String), String(pageUrl || ''), b.provider, key)));
         } catch (e) { sendError(res, e, key); } finally { key = null; }
     });
 
@@ -140,7 +149,7 @@ async function startServer() {
             const { report, messages } = req.body || {};
             if (!report?.target || !Array.isArray(messages)) return res.status(400).json({ error: 'Missing report or messages.' });
             res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-            await streamDebrief(report, messages, b.provider, t => res.write(t), key);
+            await withAiSlot(()=>streamDebrief(report, messages, b.provider, t => res.write(t), key));
             res.end();
         } catch (e: any) {
             if (res.headersSent) { res.write(`\n// ERROR: ${redact(e?.message || 'stream failed', key)}`); res.end(); }
@@ -156,7 +165,7 @@ async function startServer() {
             if (!key) return res.status(400).json({ error: 'No key supplied.' });
             const p = getProvider(b.provider, key);
             try {
-                await p.complete([{ role: 'user', content: 'Reply with OK.' }], { maxTokens: 5, temperature: 0, timeoutMs: 20000 });
+                await withAiSlot(()=>p.complete([{ role: 'user', content: 'Reply with OK.' }], { maxTokens: 5, temperature: 0, timeoutMs: 20000 }));
                 res.json({ ok: true, verified: true, provider: p.info.id, model: p.info.model, vision: p.info.vision });
             } catch (e: any) {
                 // A slow free-tier queue is not a bad key: accept it but say it is unverified.
@@ -177,12 +186,8 @@ async function startServer() {
                 res.setHeader('Cache-Control', 'no-store');
                 return res.send(r.body);
             }
-            // Non-images are returned as inert text so they can never execute in our origin.
-            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-            res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-            res.setHeader('X-GhostWires-Status', String(r.status));
-            res.setHeader('X-GhostWires-Final-URL', r.url);
-            res.send(r.text);
+            // The preview endpoint is not a general-purpose document relay.
+            res.status(415).json({error:'Only complete supported raster image responses can be previewed.'});
         } catch (e) { sendError(res, e); }
     });
 
